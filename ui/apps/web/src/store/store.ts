@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT
+import { batch, computed, signal } from '@preact/signals';
+import type {
+  Alert,
+  Bypass,
+  ControllerAdapter,
+  ControllerEvent,
+  Limits,
+  OutputInfo,
+  Override,
+  QueueItem,
+  RunningItem,
+  Schedule,
+  Settings,
+  Source,
+  SourceStatus,
+  Zone,
+} from '@irrigation/api';
+import { createResource } from './resource';
+
+export enum Connection {
+  /** The stream is open but nothing has arrived yet. */
+  Connecting = 'Connecting',
+  Online = 'Online',
+  /** Nothing has arrived for longer than the heartbeat timeout. */
+  Offline = 'Offline',
+}
+
+export type StoreOptions = {
+  /** Silence longer than this means offline. The device sends a heartbeat every 5 s. Default 15 s. */
+  heartbeatTimeoutMs?: number;
+  /** Seconds since 1970 on this device's clock. Inject in tests. */
+  wallClock?: () => number;
+};
+
+/**
+ * The app's view of the controller. It opens the live stream first, and each time the controller
+ * says hello (the first connection and every reconnection) it fetches everything again. After that
+ * live events keep it current. There is no snapshot on the stream, so this is how a missed event
+ * is repaired.
+ */
+export function createStore(controller: ControllerAdapter, options: StoreOptions = {}) {
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 15_000;
+  const wallClock = options.wallClock ?? (() => Date.now() / 1000);
+
+  // Configuration
+  const limits = createResource<Limits>(() => controller.limits());
+  const outputs = createResource<OutputInfo[]>(() => controller.outputs());
+  const zones = createResource<Zone[]>(() => controller.zones());
+  const sources = createResource<Source[]>(() => controller.sources());
+  const settings = createResource<Settings>(() => controller.settings());
+  const schedules = createResource<Schedule[]>(() => controller.schedules());
+
+  // Live state
+  const running = createResource<RunningItem[]>(() => controller.running());
+  const queue = createResource<QueueItem[]>(() => controller.queue());
+  const bypass = createResource<Bypass>(() => controller.bypass());
+  const override = createResource<Override>(() => controller.override());
+  const alerts = createResource<Alert[]>(() => controller.alerts());
+  const sourceStatus = createResource<SourceStatus[]>(() => controller.sourceStatus());
+  const nextSchedule = createResource<Schedule | null>(() => controller.nextSchedule());
+
+  const everything = [
+    limits,
+    outputs,
+    zones,
+    sources,
+    settings,
+    schedules,
+    running,
+    queue,
+    bypass,
+    override,
+    alerts,
+    sourceStatus,
+    nextSchedule,
+  ];
+
+  const connection = signal(Connection.Connecting);
+  /** Bumps whenever a run finishes, so History and totals know to fetch again. */
+  const runsVersion = signal(0);
+  /** Controller time in seconds, updated every second. Countdowns read this. */
+  const clockOffset = signal(0);
+  const nowSec = signal(Math.floor(wallClock()));
+
+  const zonesById = computed(() => new Map((zones.data.value ?? []).map((z) => [z.id, z])));
+  const sourcesById = computed(() => new Map((sources.data.value ?? []).map((s) => [s.id, s])));
+  /** The sources the user can pick: the second one only exists with dual source on. */
+  const activeSources = computed(() =>
+    (sources.data.value ?? []).filter((s) => s.id === 1 || settings.data.value?.dualSource),
+  );
+
+  function refreshAll(): Promise<void[]> {
+    return Promise.all(everything.map((r) => r.refresh()));
+  }
+
+  function onConfig(resource: Extract<ControllerEvent, { type: 'config' }>['resource']): void {
+    switch (resource) {
+      case 'Zones':
+        void zones.refresh();
+        void outputs.refresh();
+        void schedules.refresh();
+        break;
+      case 'Sources':
+        void sources.refresh();
+        void outputs.refresh();
+        break;
+      case 'Settings':
+        void settings.refresh();
+        break;
+      case 'Schedules':
+        void schedules.refresh();
+        void nextSchedule.refresh();
+        break;
+      case 'Map':
+        break;
+    }
+  }
+
+  function apply(event: ControllerEvent): void {
+    switch (event.type) {
+      case 'hello':
+        clockOffset.value = event.now - wallClock();
+        void refreshAll();
+        break;
+      case 'heartbeat':
+        break;
+      case 'running':
+        running.set(event.items);
+        break;
+      case 'queue':
+        queue.set(event.items);
+        break;
+      case 'bypass':
+        bypass.set(event.value);
+        break;
+      case 'override':
+        override.set(event.value);
+        break;
+      case 'alert':
+        if ('raised' in event) {
+          const raised = event.raised;
+          alerts.update((list) => [...list.filter((a) => a.id !== raised.id), raised]);
+        } else {
+          const cleared = event.cleared;
+          alerts.update((list) => list.filter((a) => a.id !== cleared));
+        }
+        break;
+      case 'sourceStatus': {
+        const { id, state } = event;
+        sourceStatus.update((list) => list.map((s) => (s.id === id ? { ...s, state } : s)));
+        break;
+      }
+      case 'run':
+        runsVersion.value += 1;
+        break;
+      case 'config':
+        onConfig(event.resource);
+        break;
+    }
+  }
+
+  /** Connect. Returns a function that disconnects. */
+  function start(): () => void {
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const armWatchdog = (): void => {
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        connection.value = Connection.Offline;
+      }, heartbeatTimeoutMs);
+    };
+
+    const tick = setInterval(() => {
+      nowSec.value = Math.floor(wallClock() + clockOffset.value);
+    }, 1000);
+
+    armWatchdog();
+    const unsubscribe = controller.events((event) => {
+      batch(() => {
+        connection.value = Connection.Online;
+        apply(event);
+      });
+      armWatchdog();
+    });
+
+    return () => {
+      unsubscribe();
+      clearTimeout(silence);
+      clearInterval(tick);
+    };
+  }
+
+  return {
+    limits,
+    outputs,
+    zones,
+    sources,
+    settings,
+    schedules,
+    running,
+    queue,
+    bypass,
+    override,
+    alerts,
+    sourceStatus,
+    nextSchedule,
+    connection,
+    runsVersion,
+    nowSec,
+    zonesById,
+    sourcesById,
+    activeSources,
+    refreshAll,
+    start,
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;
+
+/** Whole seconds left on a running zone, never below zero. */
+export function remainingSec(item: RunningItem, nowSec: number): number {
+  return Math.max(0, item.startedAt + item.plannedSec - nowSec);
+}

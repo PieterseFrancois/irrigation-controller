@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MIT
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AlertKind,
+  AllowedWater,
+  MockController,
+  SourceState,
+  type Alert,
+  type ControllerEvent,
+  type EventHandler,
+} from '@irrigation/api';
+import { LoadStatus } from './resource';
+import { Connection, createStore, remainingSec } from './store';
+
+const START = 1_800_000_000;
+
+let now: number;
+let mock: MockController;
+let stops: (() => void)[];
+
+beforeEach(() => {
+  now = START;
+  mock = new MockController({ now: () => now });
+  stops = [];
+});
+
+afterEach(() => {
+  stops.forEach((stop) => stop());
+  vi.useRealTimers();
+});
+
+function connect(options = {}) {
+  const store = createStore(mock, { wallClock: () => now, ...options });
+  stops.push(store.start());
+  return store;
+}
+
+/** Replace the stream so a test can send events by hand. */
+function manualStream(): { send: EventHandler } {
+  let handler: EventHandler = () => {};
+  mock.events = (h) => {
+    handler = h;
+    return () => {};
+  };
+  return { send: (event: ControllerEvent) => handler(event) };
+}
+
+const alert = (id: string): Alert => ({
+  id,
+  kind: AlertKind.Error,
+  code: 'OutputFault',
+  message: 'Output fault',
+  since: START,
+  dismissible: false,
+});
+
+describe('loading', () => {
+  it('fetches everything once the controller says hello', async () => {
+    const store = connect();
+    expect(store.connection.value).toBe(Connection.Online);
+    await vi.waitFor(() => expect(store.nextSchedule.status.value).toBe(LoadStatus.Ready));
+    await vi.waitFor(() => expect(store.zones.status.value).toBe(LoadStatus.Ready));
+    expect(store.zones.data.value).toHaveLength(8);
+    expect(store.sources.data.value).toHaveLength(2);
+    expect(store.settings.data.value?.maxZonesAtOnce).toBe(2);
+    expect(store.limits.data.value?.maxRunSec).toBe(3600);
+    expect(store.running.data.value).toEqual([]);
+  });
+
+  it('fetches again on a reconnection', async () => {
+    const stream = manualStream();
+    const store = connect();
+    stream.send({ type: 'hello', now: START });
+    await vi.waitFor(() => expect(store.zones.data.value).toHaveLength(8));
+
+    await mock.deleteZone(8); // changed while the stream was down: no event reached the store
+    stream.send({ type: 'hello', now: START });
+    await vi.waitFor(() => expect(store.zones.data.value).toHaveLength(7));
+  });
+
+  it('looks zones and sources up by id', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.zones.data.value).toBeDefined());
+    await vi.waitFor(() => expect(store.sources.data.value).toBeDefined());
+    expect(store.zonesById.value.get(3)?.name).toBe('Veg beds');
+    expect(store.sourcesById.value.get(2)?.name).toBe('Recycled');
+  });
+
+  it('offers the second source only with dual source on', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.activeSources.value).toHaveLength(2));
+    await mock.updateSettings({ dualSource: false });
+    await vi.waitFor(() => expect(store.activeSources.value.map((s) => s.id)).toEqual([1]));
+  });
+});
+
+describe('live events', () => {
+  it('follows a run from start to finish', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.running.data.value).toEqual([]));
+
+    await mock.startZone(1, { durationSec: 30, sourceId: 1 });
+    expect(store.running.data.value).toMatchObject([{ zoneId: 1, sourceId: 1 }]);
+    expect(store.sourceStatus.data.value?.find((s) => s.id === 1)?.state).toBe(SourceState.Open);
+
+    const version = store.runsVersion.value;
+    now += 30;
+    mock.tick();
+    expect(store.running.data.value).toEqual([]);
+    expect(store.sourceStatus.data.value?.find((s) => s.id === 1)?.state).toBe(SourceState.Closed);
+    expect(store.runsVersion.value).toBe(version + 1);
+  });
+
+  it('follows the queue, bypass and override', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.queue.data.value).toEqual([]));
+
+    await mock.startZone(1, { durationSec: 60, sourceId: 1 });
+    await mock.startZone(2, { durationSec: 60, sourceId: 2 });
+    expect(store.queue.data.value).toHaveLength(1);
+
+    await mock.armBypass(2, true);
+    expect(store.bypass.data.value).toMatchObject({ armed: true, sourceId: 2 });
+
+    await mock.startOverride(true);
+    expect(store.override.data.value?.active).toBe(true);
+    expect(store.queue.data.value).toEqual([]); // the override started the waiting zone
+    expect(store.running.data.value).toHaveLength(2);
+  });
+
+  it('fetches again when a configuration change is announced', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.zones.data.value).toHaveLength(8));
+
+    await mock.createZone({ output: 12, name: 'Pots', allowedWater: AllowedWater.Either });
+    await vi.waitFor(() => expect(store.zones.data.value).toHaveLength(9));
+    await vi.waitFor(() => expect(store.outputs.data.value?.[11]?.use).toBe('Zone'));
+
+    await mock.updateSource(2, { name: 'Grey water' });
+    await vi.waitFor(() => expect(store.sourcesById.value.get(2)?.name).toBe('Grey water'));
+
+    await mock.updateSettings({ maxZonesAtOnce: 4 });
+    await vi.waitFor(() => expect(store.settings.data.value?.maxZonesAtOnce).toBe(4));
+
+    await mock.deleteSchedule(1);
+    await vi.waitFor(() => expect(store.schedules.data.value).toEqual([]));
+    await vi.waitFor(() => expect(store.nextSchedule.data.value).toBeNull());
+  });
+
+  it('adds, replaces and clears alerts', async () => {
+    const stream = manualStream();
+    const store = connect();
+    stream.send({ type: 'hello', now: START });
+    await vi.waitFor(() => expect(store.alerts.data.value).toEqual([]));
+
+    stream.send({ type: 'alert', raised: alert('a') });
+    stream.send({ type: 'alert', raised: alert('b') });
+    stream.send({ type: 'alert', raised: { ...alert('a'), message: 'Changed' } });
+    expect(store.alerts.data.value?.map((a) => a.id).sort()).toEqual(['a', 'b']);
+    expect(store.alerts.data.value?.find((a) => a.id === 'a')?.message).toBe('Changed');
+
+    stream.send({ type: 'alert', cleared: 'a' });
+    expect(store.alerts.data.value?.map((a) => a.id)).toEqual(['b']);
+  });
+});
+
+describe('connection', () => {
+  it('goes offline after silence and recovers on the next event', () => {
+    vi.useFakeTimers();
+    const stream = manualStream();
+    const store = connect({ heartbeatTimeoutMs: 15_000 });
+    expect(store.connection.value).toBe(Connection.Connecting);
+
+    stream.send({ type: 'heartbeat' });
+    expect(store.connection.value).toBe(Connection.Online);
+
+    vi.advanceTimersByTime(14_999);
+    expect(store.connection.value).toBe(Connection.Online);
+    stream.send({ type: 'heartbeat' }); // resets the silence timer
+    vi.advanceTimersByTime(14_999);
+    expect(store.connection.value).toBe(Connection.Online);
+
+    vi.advanceTimersByTime(1);
+    expect(store.connection.value).toBe(Connection.Offline);
+
+    stream.send({ type: 'heartbeat' });
+    expect(store.connection.value).toBe(Connection.Online);
+  });
+
+  it('goes offline when the stream never starts', () => {
+    vi.useFakeTimers();
+    manualStream();
+    const store = connect({ heartbeatTimeoutMs: 15_000 });
+    vi.advanceTimersByTime(15_000);
+    expect(store.connection.value).toBe(Connection.Offline);
+  });
+
+  it('stops its timers when disconnected', () => {
+    vi.useFakeTimers();
+    manualStream();
+    const store = createStore(mock, { wallClock: () => now });
+    store.start()();
+    vi.advanceTimersByTime(60_000);
+    expect(store.connection.value).toBe(Connection.Connecting);
+  });
+});
+
+describe('controller clock', () => {
+  it('counts in controller time, not device time', () => {
+    vi.useFakeTimers();
+    const stream = manualStream();
+    const store = connect();
+    stream.send({ type: 'hello', now: START + 3600 }); // the controller is an hour ahead
+
+    now += 1;
+    vi.advanceTimersByTime(1000);
+    expect(store.nowSec.value).toBe(START + 3601);
+  });
+
+  it('works out the time left on a running zone', () => {
+    const item = { zoneId: 1, sourceId: 1 as const, startedAt: 1000, plannedSec: 600 };
+    expect(remainingSec(item, 1000)).toBe(600);
+    expect(remainingSec(item, 1250)).toBe(350);
+    expect(remainingSec(item, 1600)).toBe(0);
+    expect(remainingSec(item, 2000)).toBe(0);
+  });
+});
