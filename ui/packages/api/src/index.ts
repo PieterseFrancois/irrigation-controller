@@ -3,3 +3,4 @@ export * from './types';
 export * from './adapter';
 export { MockController } from './mock/MockController';
 export type { MockOptions } from './mock/MockController';
+export { DeviceAdapter } from './device/DeviceAdapter';
