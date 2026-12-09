@@ -1,0 +1,40 @@
+# Design input and working documents (not tracked)
+/handoff/
+/work/
+
+# Node / UI
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+.env.local
+.env.*.local
+
+# Generated UI bundle header (built by tools/embed-ui.mjs)
+firmware/components/**/web_ui.h
+
+# ESPHome / PlatformIO
+.esphome/
+.pio/
+firmware/secrets.yaml
+firmware/**/secrets.yaml
+!firmware/secrets.example.yaml
+
+# C++ core host build
+build/
+cmake-build-*/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+.vscode/*
+!.vscode/extensions.json
