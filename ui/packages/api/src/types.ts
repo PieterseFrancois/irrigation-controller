@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT
+/*
+ * Domain types for the controller API, version 1 (see work/api.md).
+ * Enum values are PascalCase strings equal to the member name, so the JSON on the wire,
+ * the TypeScript enums and the C++ enum classes all use the same names.
+ * Timestamps are Unix seconds in UTC. Durations are whole seconds.
+ */
+
+export type SourceId = 1 | 2;
+
+export enum SourceSwitching {
+  Automatic = 'Automatic',
+  Manual = 'Manual',
+}
+
+export enum AllowedWater {
+  Either = 'Either',
+  FirstSourceOnly = 'FirstSourceOnly',
+  SecondSourceOnly = 'SecondSourceOnly',
+}
+
+export enum RunResult {
+  Completed = 'Completed',
+  Stopped = 'Stopped',
+  StopAll = 'StopAll',
+  Rejected = 'Rejected',
+  Interrupted = 'Interrupted',
+  NoFlow = 'NoFlow',
+  Skipped = 'Skipped',
+}
+
+export enum OutputUse {
+  Free = 'Free',
+  Zone = 'Zone',
+  Source = 'Source',
+}
+
+export enum AlertKind {
+  Error = 'Error',
+  Warning = 'Warning',
+  Info = 'Info',
+}
+
+export enum QueueOrigin {
+  Manual = 'Manual',
+  Schedule = 'Schedule',
+}
+
+export enum SourceState {
+  Open = 'Open',
+  Closed = 'Closed',
+}
+
+export enum RepeatType {
+  Weekly = 'Weekly',
+  Once = 'Once',
+}
+
+export enum ScheduleWarning {
+  EndsAfterMidnight = 'EndsAfterMidnight',
+  OverlapsOtherSchedule = 'OverlapsOtherSchedule',
+  ZoneNotAllowedOnSource = 'ZoneNotAllowedOnSource',
+  NoZones = 'NoZones',
+}
+
+export enum ErrorCode {
+  InvalidValue = 'InvalidValue',
+  NameInvalid = 'NameInvalid',
+  OutputNotFree = 'OutputNotFree',
+  ZoneNotFound = 'ZoneNotFound',
+  SourceNotFound = 'SourceNotFound',
+  ScheduleNotFound = 'ScheduleNotFound',
+  ZoneSourceNotAllowed = 'ZoneSourceNotAllowed',
+  DurationTooLong = 'DurationTooLong',
+  ZoneAlreadyRunning = 'ZoneAlreadyRunning',
+  SourceConflict = 'SourceConflict',
+  OutputFault = 'OutputFault',
+  ClockNotValid = 'ClockNotValid',
+  ScheduleInvalid = 'ScheduleInvalid',
+  OverrideNotAvailable = 'OverrideNotAvailable',
+  BypassNotArmed = 'BypassNotArmed',
+  SettingsConflict = 'SettingsConflict',
+  ConfirmationRequired = 'ConfirmationRequired',
+  RevisionMismatch = 'RevisionMismatch',
+}
+
+/** Why a name was rejected. */
+export enum NameInvalidReason {
+  Empty = 'Empty',
+  TooLong = 'TooLong',
+  InvalidCharacter = 'InvalidCharacter',
+}
+
+export type ErrorParams = Record<string, string | number>;
+
+export type ApiErrorBody = {
+  code: ErrorCode;
+  message: string;
+  params?: ErrorParams;
+  field?: string;
+  reason?: string;
+};
+
+export type Source = {
+  id: SourceId;
+  name: string;
+  icon: string;
+  colour: string;
+  switching: SourceSwitching;
+  /** Only an Automatic source has an output. */
+  output?: number;
+  flowMeter: boolean;
+  rev: number;
+};
+
+/** Configuration only. Running and queued state live in RunningItem and QueueItem. */
+export type Zone = {
+  /** Stable identity, never reused, never shown to the user. */
+  id: number;
+  /** The output number the zone is linked to, shown to the user as "zone 7". */
+  output: number;
+  name: string;
+  allowedWater: AllowedWater;
+  rev: number;
+};
+
+export type OutputInfo = { output: number; use: OutputUse; refId?: number };
+
+export type SearchAndFilters = boolean | 'Auto';
+
+export type Settings = {
+  dualSource: boolean;
+  oneSourceAtATime: boolean;
+  maxZonesAtOnce: number;
+  nextRunReminderMin: 0 | 5 | 15 | 30 | 60;
+  searchAndFilters: SearchAndFilters;
+  rev: number;
+};
+
+/** From firmware configuration. */
+export type Limits = { maxRunSec: number; outputCount: number; nameMaxLength: number };
+
+export type MonthDay = { month: number; day: number };
+
+export type ScheduleRepeat =
+  /** `days` is Monday first. */
+  | { type: RepeatType.Weekly; days: boolean[] }
+  | { type: RepeatType.Once; date: string; bypass: boolean };
+
+export type ScheduleZone = { zoneId: number; durationSec: number };
+
+export type Schedule = {
+  id: number;
+  name: string;
+  /** Local controller time "HH:MM". */
+  startTime: string;
+  repeat: ScheduleRepeat;
+  sourceId: SourceId;
+  zones: ScheduleZone[];
+  zonesAtOnce: number;
+  season?: { start: MonthDay; end: MonthDay };
+  /** Local date "YYYY-MM-DD". */
+  pausedUntil?: string;
+  rev: number;
+  /** Read only. */
+  nextRunAt?: number;
+  estimatedEndAt?: number;
+  warnings?: ScheduleWarning[];
+};
+
+/** A schedule as sent by the client: the server owns id, rev and the read only fields. */
+export type ScheduleDraft = Omit<
+  Schedule,
+  'id' | 'rev' | 'nextRunAt' | 'estimatedEndAt' | 'warnings'
+>;
+
+export type ScheduleValidation = { errors: ApiErrorBody[]; warnings: ScheduleWarning[] };
+
+export type RunningItem = {
+  zoneId: number;
+  sourceId: SourceId;
+  startedAt: number;
+  plannedSec: number;
+};
+
+export type QueueItem = {
+  id: number;
+  zoneId: number;
+  sourceId: SourceId;
+  durationSec: number;
+  origin: QueueOrigin;
+  scheduleId?: number;
+};
+
+export type Run = {
+  id: number;
+  zoneId: number;
+  /** Snapshot at the time of the run, so old runs read correctly after a rename or removal. */
+  zoneOutput: number;
+  zoneName: string;
+  sourceId: SourceId;
+  origin: { type: QueueOrigin; scheduleId?: number; scheduleName?: string };
+  startedAt: number;
+  /** False when the run began before the clock was valid. */
+  startTimeReliable: boolean;
+  plannedSec: number;
+  actualSec: number;
+  result: RunResult;
+  reason?: ErrorCode;
+  note?: string;
+  litres?: number;
+  litresEstimated?: boolean;
+  ranWith?: number[];
+};
+
+export type Alert = {
+  id: string;
+  kind: AlertKind;
+  code: ErrorCode | string;
+  message: string;
+  params?: ErrorParams;
+  since: number;
+  dismissible: boolean;
+};
+
+export type Bypass = { armed: boolean; sourceId?: SourceId; expiresAt?: number };
+export type Override = { active: boolean; since?: number };
+export type SourceStatus = { id: SourceId; state: SourceState };
+export type ClockInfo = { now: number; clockValid: boolean; uptimeSec: number };
+
+export type StartOutcome = { outcome: 'Started' } | { outcome: 'Queued'; queueId: number };
+
+export type RunsPage = { runs: Run[]; next: number | null; latest: number };
+
+export type RunsQuery = {
+  /** Collector cursor: runs with id greater than `since`, oldest first. */
+  since?: number;
+  /** UI paging: runs with id less than `before`, newest first. */
+  before?: number;
+  limit?: number;
+  zoneId?: number;
+  result?: RunResult;
+  problems?: boolean;
+};
