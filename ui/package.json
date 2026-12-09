@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @irrigation/web dev",
+    "dev:device": "pnpm --filter @irrigation/web dev:device",
     "build": "pnpm --filter @irrigation/web build",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",

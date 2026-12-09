@@ -5,12 +5,14 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode mock",
+    "dev:device": "vite --mode device",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@irrigation/api": "workspace:*",
     "@irrigation/tokens": "workspace:*",
     "@preact/signals": "^2.11.4",
     "lucide-preact": "^1.89.0",

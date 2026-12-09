@@ -191,6 +191,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@irrigation/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@irrigation/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
