@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: MIT
+import type {
+  Alert,
+  AllowedWater,
+  ApiErrorBody,
+  Bypass,
+  ClockInfo,
+  ErrorCode,
+  ErrorParams,
+  Limits,
+  OutputInfo,
+  Override,
+  QueueItem,
+  Run,
+  RunningItem,
+  RunsPage,
+  RunsQuery,
+  Schedule,
+  ScheduleDraft,
+  ScheduleValidation,
+  Settings,
+  Source,
+  SourceId,
+  SourceStatus,
+  SourceSwitching,
+  StartOutcome,
+  Zone,
+} from './types';
+import type { SourceState } from './types';
+
+/** Thrown by every adapter method when the controller (or the mock) rejects a request. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ErrorCode;
+  readonly params?: ErrorParams;
+  readonly field?: string;
+  readonly reason?: string;
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body.code;
+    this.params = body.params;
+    this.field = body.field;
+    this.reason = body.reason;
+  }
+}
+
+/** Events from the live stream. There is no snapshot: clients fetch resources, then apply events. */
+export type ControllerEvent =
+  | { type: 'hello'; now: number }
+  | { type: 'heartbeat' }
+  | { type: 'running'; items: RunningItem[] }
+  | { type: 'queue'; items: QueueItem[] }
+  | { type: 'bypass'; value: Bypass }
+  | { type: 'override'; value: Override }
+  | { type: 'alert'; raised: Alert }
+  | { type: 'alert'; cleared: string }
+  | { type: 'sourceStatus'; id: SourceId; state: SourceState }
+  | { type: 'run'; run: Run }
+  | {
+      type: 'config';
+      resource: 'Zones' | 'Sources' | 'Settings' | 'Schedules' | 'Map';
+      rev: number;
+    };
+
+export type EventHandler = (event: ControllerEvent) => void;
+
+export type ZoneCreate = { output: number; name: string; allowedWater: AllowedWater };
+export type ZoneUpdate = { name?: string; allowedWater?: AllowedWater };
+
+export type SourceUpdate = {
+  name?: string;
+  icon?: string;
+  colour?: string;
+  switching?: SourceSwitching;
+  output?: number;
+  flowMeter?: boolean;
+};
+
+export type SettingsUpdate = Partial<Omit<Settings, 'rev'>>;
+
+export type StartRequest = { durationSec: number; sourceId: SourceId };
+
+/**
+ * One method per endpoint. `rev` is the optional If-Match value: a mismatch rejects with
+ * RevisionMismatch. The mock and the device adapter both implement this interface.
+ * History summaries, the site map, controller info and licences are added in later slices.
+ */
+export interface ControllerAdapter {
+  // Live resources
+  running(): Promise<RunningItem[]>;
+  queue(): Promise<QueueItem[]>;
+  bypass(): Promise<Bypass>;
+  override(): Promise<Override>;
+  alerts(): Promise<Alert[]>;
+  sourceStatus(): Promise<SourceStatus[]>;
+  nextSchedule(): Promise<Schedule | null>;
+  clock(): Promise<ClockInfo>;
+
+  // Configuration
+  limits(): Promise<Limits>;
+  outputs(): Promise<OutputInfo[]>;
+  zones(): Promise<Zone[]>;
+  zone(zoneId: number): Promise<Zone>;
+  createZone(zone: ZoneCreate): Promise<Zone>;
+  updateZone(zoneId: number, patch: ZoneUpdate, rev?: number): Promise<Zone>;
+  deleteZone(zoneId: number, rev?: number): Promise<void>;
+  sources(): Promise<Source[]>;
+  source(id: SourceId): Promise<Source>;
+  updateSource(id: SourceId, patch: SourceUpdate, rev?: number): Promise<Source>;
+  settings(): Promise<Settings>;
+  updateSettings(patch: SettingsUpdate, rev?: number): Promise<Settings>;
+  schedules(): Promise<Schedule[]>;
+  schedule(id: number): Promise<Schedule>;
+  createSchedule(draft: ScheduleDraft): Promise<Schedule>;
+  updateSchedule(id: number, draft: ScheduleDraft, rev?: number): Promise<Schedule>;
+  deleteSchedule(id: number, rev?: number): Promise<void>;
+  skipNext(id: number): Promise<{ skippedDate: string }>;
+  validateSchedule(draft: ScheduleDraft): Promise<ScheduleValidation>;
+
+  // Actions
+  startZone(zoneId: number, request: StartRequest): Promise<StartOutcome>;
+  stopZone(zoneId: number): Promise<void>;
+  stopAll(): Promise<void>;
+  removeFromQueue(queueId: number): Promise<void>;
+  reorderQueue(ids: number[]): Promise<void>;
+  armBypass(sourceId: SourceId, confirm: boolean): Promise<Bypass>;
+  cancelBypass(): Promise<void>;
+  startOverride(confirm: boolean): Promise<Override>;
+  clearOverride(): Promise<void>;
+
+  // History
+  runs(query?: RunsQuery): Promise<RunsPage>;
+  run(id: number): Promise<Run>;
+
+  /** Subscribe to the live stream. Returns an unsubscribe function. */
+  events(handler: EventHandler): () => void;
+}
