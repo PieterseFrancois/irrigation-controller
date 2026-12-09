@@ -1,0 +1,1013 @@
+// SPDX-License-Identifier: MIT
+/*
+ * In-browser mock of the controller. It applies the same rules the firmware will apply
+ * (work/api.md and work/spec.md), so the UI is built against real behaviour, not happy paths.
+ * The mock treats the controller's local time as UTC. Schedules are stored and validated but
+ * are not executed by the mock yet.
+ */
+import {
+  ApiError,
+  type ControllerAdapter,
+  type ControllerEvent,
+  type EventHandler,
+  type SettingsUpdate,
+  type SourceUpdate,
+  type StartRequest,
+  type ZoneCreate,
+  type ZoneUpdate,
+} from '../adapter';
+import {
+  AllowedWater,
+  ErrorCode,
+  NameInvalidReason,
+  OutputUse,
+  QueueOrigin,
+  RepeatType,
+  RunResult,
+  ScheduleWarning,
+  SourceState,
+  SourceSwitching,
+  type Alert,
+  type ApiErrorBody,
+  type Bypass,
+  type ClockInfo,
+  type ErrorParams,
+  type Limits,
+  type OutputInfo,
+  type Override,
+  type QueueItem,
+  type Run,
+  type RunningItem,
+  type RunsPage,
+  type RunsQuery,
+  type Schedule,
+  type ScheduleDraft,
+  type ScheduleValidation,
+  type Settings,
+  type Source,
+  type SourceId,
+  type SourceStatus,
+  type StartOutcome,
+  type Zone,
+} from '../types';
+
+export type MockOptions = {
+  /** Unix seconds. Inject a fake clock in tests. */
+  now?: () => number;
+  /** Simulated network delay for every call. Default 0. */
+  latencyMs?: number;
+  limits?: Partial<Limits>;
+  /** Fill the mock with example zones, sources, a schedule and some history. Default true. */
+  seed?: boolean;
+  /** Seconds a bypass stays armed. Default 60 (a firmware setting on the device). */
+  bypassTimeoutSec?: number;
+};
+
+type RunningRec = RunningItem & { origin: QueueOrigin; scheduleId?: number };
+
+const NAME_PATTERN = /^[\p{L}\p{N} '\-&.()/]+$/u;
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = 86400;
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+const isoDate = (d: Date): string =>
+  `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+const weekdayMonFirst = (d: Date): number => (d.getUTCDay() + 6) % 7;
+
+function fail(
+  status: number,
+  code: ErrorCode,
+  message: string,
+  extra?: Partial<ApiErrorBody>,
+): never {
+  throw new ApiError(status, { code, message, ...extra });
+}
+
+function toRunningItem(r: RunningRec): RunningItem {
+  return {
+    zoneId: r.zoneId,
+    sourceId: r.sourceId,
+    startedAt: r.startedAt,
+    plannedSec: r.plannedSec,
+  };
+}
+
+function toQueueItem(q: QueueItem): QueueItem {
+  const item: QueueItem = {
+    id: q.id,
+    zoneId: q.zoneId,
+    sourceId: q.sourceId,
+    durationSec: q.durationSec,
+    origin: q.origin,
+  };
+  if (q.scheduleId !== undefined) item.scheduleId = q.scheduleId;
+  return item;
+}
+
+function inSeason(season: NonNullable<Schedule['season']>, month: number, day: number): boolean {
+  const v = month * 100 + day;
+  const start = season.start.month * 100 + season.start.day;
+  const end = season.end.month * 100 + season.end.day;
+  return start <= end ? v >= start && v <= end : v >= start || v <= end;
+}
+
+export class MockController implements ControllerAdapter {
+  private readonly now: () => number;
+  private readonly latencyMs: number;
+  private readonly lim: Limits;
+  private readonly bypassTimeoutSec: number;
+  private readonly bootedAt: number;
+
+  private sourceList: Source[] = [];
+  private zoneList: Zone[] = [];
+  private scheduleList: Schedule[] = [];
+  private skipped = new Set<string>();
+  private cfg: Settings = {
+    dualSource: true,
+    oneSourceAtATime: true,
+    maxZonesAtOnce: 2,
+    nextRunReminderMin: 15,
+    searchAndFilters: 'Auto',
+    rev: 1,
+  };
+  private runningList: RunningRec[] = [];
+  private queueList: QueueItem[] = [];
+  private runList: Run[] = [];
+  private bypassState: Bypass = { armed: false };
+  private overrideState: Override = { active: false };
+  private alertList: Alert[] = [];
+
+  private nextZoneId = 1;
+  private nextScheduleId = 1;
+  private nextRunId = 1;
+  private nextQueueId = 1;
+
+  private handlers = new Set<EventHandler>();
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private ticks = 0;
+
+  constructor(options: MockOptions = {}) {
+    this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
+    this.latencyMs = options.latencyMs ?? 0;
+    this.bypassTimeoutSec = options.bypassTimeoutSec ?? 60;
+    this.lim = { maxRunSec: 3600, outputCount: 17, nameMaxLength: 24, ...options.limits };
+    this.bootedAt = this.now();
+    if (options.seed ?? true) this.seed();
+  }
+
+  /** Start the one second timer that completes runs and expires the bypass. */
+  start(): void {
+    if (this.timer === undefined) this.timer = setInterval(() => this.tick(), 1000);
+  }
+
+  stop(): void {
+    if (this.timer !== undefined) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  /** One second of controller time. Public so tests can drive it with a fake clock. */
+  tick(): void {
+    const now = this.now();
+    for (const rec of [...this.runningList]) {
+      if (now - rec.startedAt >= rec.plannedSec) this.finishRun(rec, RunResult.Completed);
+    }
+    if (this.bypassState.armed && (this.bypassState.expiresAt ?? 0) <= now) {
+      this.setBypass({ armed: false });
+    }
+    this.ticks += 1;
+    if (this.ticks % 5 === 0) this.emit({ type: 'heartbeat' });
+  }
+
+  // ---- Live resources ----
+
+  running = () => this.respond(() => this.runningList.map(toRunningItem));
+  queue = () => this.respond(() => this.queueList.map(toQueueItem));
+  bypass = () => this.respond(() => this.bypassState);
+  override = () => this.respond(() => this.overrideState);
+  alerts = () => this.respond(() => this.alertList);
+
+  sourceStatus = () =>
+    this.respond((): SourceStatus[] =>
+      this.sourceList.map((s) => ({ id: s.id, state: this.stateOf(s.id) })),
+    );
+
+  nextSchedule = () =>
+    this.respond((): Schedule | null => {
+      let best: Schedule | undefined;
+      for (const s of this.scheduleList) {
+        const d = this.decorate(s);
+        if (d.nextRunAt !== undefined && (!best || d.nextRunAt < (best.nextRunAt ?? Infinity))) {
+          best = d;
+        }
+      }
+      return best ?? null;
+    });
+
+  clock = () =>
+    this.respond(
+      (): ClockInfo => ({
+        now: this.now(),
+        clockValid: true,
+        uptimeSec: this.now() - this.bootedAt,
+      }),
+    );
+
+  // ---- Configuration ----
+
+  limits = () => this.respond(() => this.lim);
+
+  outputs = () =>
+    this.respond((): OutputInfo[] => {
+      const list: OutputInfo[] = [];
+      for (let output = 1; output <= this.lim.outputCount; output++) {
+        const zone = this.zoneList.find((z) => z.output === output);
+        const source = this.sourceList.find((s) => s.output === output);
+        if (zone) list.push({ output, use: OutputUse.Zone, refId: zone.id });
+        else if (source) list.push({ output, use: OutputUse.Source, refId: source.id });
+        else list.push({ output, use: OutputUse.Free });
+      }
+      return list;
+    });
+
+  zones = () => this.respond(() => this.zoneList);
+  zone = (zoneId: number) => this.respond(() => this.findZone(zoneId));
+
+  createZone = (input: ZoneCreate) =>
+    this.respond((): Zone => {
+      const name = this.cleanName(input.name);
+      this.checkOutput(input.output);
+      this.requireValue(input.allowedWater, Object.values(AllowedWater), 'allowedWater');
+      const zone: Zone = {
+        id: this.nextZoneId++,
+        output: input.output,
+        name,
+        allowedWater: input.allowedWater,
+        rev: 1,
+      };
+      this.zoneList.push(zone);
+      this.emit({ type: 'config', resource: 'Zones', rev: zone.rev });
+      return zone;
+    });
+
+  updateZone = (zoneId: number, patch: ZoneUpdate, rev?: number) =>
+    this.respond((): Zone => {
+      const zone = this.findZone(zoneId);
+      this.checkRev(zone.rev, rev);
+      if (patch.name !== undefined) zone.name = this.cleanName(patch.name);
+      if (patch.allowedWater !== undefined) {
+        this.requireValue(patch.allowedWater, Object.values(AllowedWater), 'allowedWater');
+        zone.allowedWater = patch.allowedWater;
+      }
+      zone.rev += 1;
+      this.emit({ type: 'config', resource: 'Zones', rev: zone.rev });
+      return zone;
+    });
+
+  deleteZone = (zoneId: number, rev?: number) =>
+    this.respond((): void => {
+      const zone = this.findZone(zoneId);
+      this.checkRev(zone.rev, rev);
+      if (this.isBusy(zoneId)) {
+        fail(409, ErrorCode.ZoneAlreadyRunning, `${zone.name} is running or waiting.`, {
+          params: { zoneName: zone.name },
+        });
+      }
+      this.zoneList = this.zoneList.filter((z) => z.id !== zoneId);
+      // A removed zone leaves every schedule. A schedule left empty is kept and flagged NoZones.
+      for (const s of this.scheduleList) {
+        const before = s.zones.length;
+        s.zones = s.zones.filter((z) => z.zoneId !== zoneId);
+        if (s.zones.length !== before) s.rev += 1;
+      }
+      this.emit({ type: 'config', resource: 'Zones', rev: zone.rev });
+      this.emit({ type: 'config', resource: 'Schedules', rev: 0 });
+    });
+
+  sources = () => this.respond(() => this.sourceList);
+  source = (id: SourceId) => this.respond(() => this.findSource(id));
+
+  updateSource = (id: SourceId, patch: SourceUpdate, rev?: number) =>
+    this.respond((): Source => {
+      const source = this.findSource(id);
+      this.checkRev(source.rev, rev);
+      const name = patch.name !== undefined ? this.cleanName(patch.name) : source.name;
+      const switching = patch.switching ?? source.switching;
+      this.requireValue(switching, Object.values(SourceSwitching), 'switching');
+
+      let output = patch.output !== undefined ? patch.output : source.output;
+      if (switching === SourceSwitching.Manual) output = undefined;
+      else if (output === undefined) {
+        fail(400, ErrorCode.InvalidValue, 'An automatic source needs an output.', {
+          field: 'output',
+        });
+      }
+
+      const wiringChanged = output !== source.output || switching !== source.switching;
+      if (wiringChanged) {
+        if (this.runningList.some((r) => r.sourceId === id)) {
+          fail(409, ErrorCode.SourceConflict, `${source.name} is in use.`, {
+            params: { sourceName: source.name },
+          });
+        }
+        if (output !== undefined) this.checkOutput(output, id);
+      }
+
+      source.name = name;
+      source.switching = switching;
+      if (output === undefined) delete source.output;
+      else source.output = output;
+      if (patch.icon !== undefined) source.icon = patch.icon;
+      if (patch.colour !== undefined) source.colour = patch.colour;
+      if (patch.flowMeter !== undefined) source.flowMeter = patch.flowMeter;
+      source.rev += 1;
+      this.emit({ type: 'config', resource: 'Sources', rev: source.rev });
+      return source;
+    });
+
+  settings = () => this.respond(() => this.cfg);
+
+  updateSettings = (patch: SettingsUpdate, rev?: number) =>
+    this.respond((): Settings => {
+      this.checkRev(this.cfg.rev, rev);
+      const next = { ...this.cfg, ...patch };
+      if (
+        !Number.isInteger(next.maxZonesAtOnce) ||
+        next.maxZonesAtOnce < 1 ||
+        next.maxZonesAtOnce > this.lim.outputCount
+      ) {
+        fail(400, ErrorCode.InvalidValue, 'Zones at once is out of range.', {
+          field: 'maxZonesAtOnce',
+        });
+      }
+      if (this.cfg.dualSource && !next.dualSource) {
+        if (this.runningList.some((r) => r.sourceId === 2)) {
+          fail(409, ErrorCode.SettingsConflict, 'The second source is in use.');
+        }
+        // Everything moves to the first source and the second source's output is freed.
+        for (const s of this.scheduleList) s.sourceId = 1;
+        for (const z of this.zoneList) z.allowedWater = AllowedWater.Either;
+        const second = this.sourceList.find((s) => s.id === 2);
+        if (second) {
+          second.switching = SourceSwitching.Manual;
+          delete second.output;
+          second.rev += 1;
+        }
+        this.queueList = this.queueList.filter((q) => q.sourceId === 1);
+        this.setBypass({ armed: false });
+        this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+        this.emit({ type: 'config', resource: 'Sources', rev: 0 });
+        this.emit({ type: 'config', resource: 'Zones', rev: 0 });
+        this.emit({ type: 'config', resource: 'Schedules', rev: 0 });
+      }
+      if (!next.dualSource || !next.oneSourceAtATime) this.setOverride({ active: false });
+      this.cfg = { ...next, rev: this.cfg.rev + 1 };
+      this.emit({ type: 'config', resource: 'Settings', rev: this.cfg.rev });
+      return this.cfg;
+    });
+
+  schedules = () => this.respond(() => this.scheduleList.map((s) => this.decorate(s)));
+  schedule = (id: number) => this.respond(() => this.decorate(this.findSchedule(id)));
+
+  createSchedule = (draft: ScheduleDraft) =>
+    this.respond((): Schedule => {
+      this.throwFirst(this.scheduleErrors(draft));
+      const stored: Schedule = { ...structuredClone(draft), id: this.nextScheduleId++, rev: 1 };
+      this.scheduleList.push(stored);
+      this.emit({ type: 'config', resource: 'Schedules', rev: stored.rev });
+      return this.decorate(stored);
+    });
+
+  updateSchedule = (id: number, draft: ScheduleDraft, rev?: number) =>
+    this.respond((): Schedule => {
+      const current = this.findSchedule(id);
+      this.checkRev(current.rev, rev);
+      this.throwFirst(this.scheduleErrors(draft));
+      const next: Schedule = { ...structuredClone(draft), id, rev: current.rev + 1 };
+      this.scheduleList = this.scheduleList.map((s) => (s.id === id ? next : s));
+      this.emit({ type: 'config', resource: 'Schedules', rev: next.rev });
+      return this.decorate(next);
+    });
+
+  deleteSchedule = (id: number, rev?: number) =>
+    this.respond((): void => {
+      const current = this.findSchedule(id);
+      this.checkRev(current.rev, rev);
+      this.scheduleList = this.scheduleList.filter((s) => s.id !== id);
+      this.emit({ type: 'config', resource: 'Schedules', rev: current.rev });
+    });
+
+  skipNext = (id: number) =>
+    this.respond((): { skippedDate: string } => {
+      const schedule = this.findSchedule(id);
+      const at = this.computeNextRun(schedule);
+      if (at === undefined) {
+        fail(409, ErrorCode.ScheduleInvalid, 'There is no coming run to skip.');
+      }
+      const date = isoDate(new Date(at * 1000));
+      this.skipped.add(`${id}:${date}`);
+      this.emit({ type: 'config', resource: 'Schedules', rev: schedule.rev });
+      return { skippedDate: date };
+    });
+
+  validateSchedule = (draft: ScheduleDraft) =>
+    this.respond(
+      (): ScheduleValidation => ({
+        errors: this.scheduleErrors(draft),
+        warnings: this.scheduleWarnings({ ...draft, id: 0, rev: 0 }),
+      }),
+    );
+
+  // ---- Actions ----
+
+  startZone = (zoneId: number, request: StartRequest) =>
+    this.respond((): StartOutcome => {
+      const zone = this.findZone(zoneId);
+      const { durationSec, sourceId } = request;
+      this.requireSourceUsable(sourceId);
+      if (!Number.isInteger(durationSec) || durationSec < 1) {
+        fail(400, ErrorCode.InvalidValue, 'Duration must be at least one second.', {
+          field: 'durationSec',
+        });
+      }
+      if (durationSec > this.lim.maxRunSec) {
+        fail(
+          422,
+          ErrorCode.DurationTooLong,
+          `The longest run is ${this.lim.maxRunSec / 60} minutes.`,
+          { params: { maxSec: this.lim.maxRunSec }, field: 'durationSec' },
+        );
+      }
+      if (this.isBusy(zoneId)) {
+        fail(409, ErrorCode.ZoneAlreadyRunning, `${zone.name} is already running or waiting.`, {
+          params: { zoneOutput: zone.output, zoneName: zone.name },
+        });
+      }
+      if (!this.isAllowed(zone, sourceId)) {
+        const armedForThis = this.bypassState.armed && this.bypassState.sourceId === sourceId;
+        if (!armedForThis) {
+          const sourceName = this.findSource(sourceId).name;
+          fail(422, ErrorCode.ZoneSourceNotAllowed, `${zone.name} cannot use ${sourceName}.`, {
+            params: { zoneOutput: zone.output, sourceName },
+          });
+        }
+        this.setBypass({ armed: false }); // a bypass covers one start
+      }
+      if (this.canStartNow(sourceId)) {
+        this.beginRun(zoneId, sourceId, durationSec, QueueOrigin.Manual);
+        return { outcome: 'Started' };
+      }
+      const item: QueueItem = {
+        id: this.nextQueueId++,
+        zoneId,
+        sourceId,
+        durationSec,
+        origin: QueueOrigin.Manual,
+      };
+      this.queueList.push(item);
+      this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+      return { outcome: 'Queued', queueId: item.id };
+    });
+
+  stopZone = (zoneId: number) =>
+    this.respond((): void => {
+      this.findZone(zoneId);
+      const rec = this.runningList.find((r) => r.zoneId === zoneId);
+      if (rec) {
+        this.finishRun(rec, RunResult.Stopped);
+        return;
+      }
+      const before = this.queueList.length;
+      this.queueList = this.queueList.filter((q) => q.zoneId !== zoneId);
+      if (this.queueList.length === before) {
+        fail(409, ErrorCode.InvalidValue, 'That zone is not running or waiting.');
+      }
+      this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+    });
+
+  stopAll = () =>
+    this.respond((): void => {
+      this.queueList = [];
+      this.emit({ type: 'queue', items: [] });
+      for (const rec of [...this.runningList]) this.finishRun(rec, RunResult.StopAll);
+    });
+
+  removeFromQueue = (queueId: number) =>
+    this.respond((): void => {
+      const before = this.queueList.length;
+      this.queueList = this.queueList.filter((q) => q.id !== queueId);
+      if (this.queueList.length === before) {
+        fail(404, ErrorCode.InvalidValue, 'Queue item not found.');
+      }
+      this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+    });
+
+  reorderQueue = (ids: number[]) =>
+    this.respond((): void => {
+      const same =
+        ids.length === this.queueList.length &&
+        ids.every((id) => this.queueList.some((q) => q.id === id));
+      if (!same) {
+        fail(400, ErrorCode.InvalidValue, 'The order must list every queued item once.', {
+          field: 'ids',
+        });
+      }
+      this.queueList = ids.map((id) => this.queueList.find((q) => q.id === id)!);
+      this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+    });
+
+  armBypass = (sourceId: SourceId, confirm: boolean) =>
+    this.respond((): Bypass => {
+      if (!confirm) fail(422, ErrorCode.ConfirmationRequired, 'Confirmation is required.');
+      this.requireSourceUsable(sourceId);
+      this.setBypass({ armed: true, sourceId, expiresAt: this.now() + this.bypassTimeoutSec });
+      return this.bypassState;
+    });
+
+  cancelBypass = () =>
+    this.respond((): void => {
+      this.setBypass({ armed: false });
+    });
+
+  startOverride = (confirm: boolean) =>
+    this.respond((): Override => {
+      if (!confirm) fail(422, ErrorCode.ConfirmationRequired, 'Confirmation is required.');
+      if (!this.cfg.dualSource || !this.cfg.oneSourceAtATime) {
+        fail(
+          409,
+          ErrorCode.OverrideNotAvailable,
+          'Override needs two sources and one source at a time.',
+        );
+      }
+      if (!this.overrideState.active) this.setOverride({ active: true, since: this.now() });
+      this.promoteQueue();
+      return this.overrideState;
+    });
+
+  clearOverride = () =>
+    this.respond((): void => {
+      this.setOverride({ active: false }); // running zones keep running
+    });
+
+  // ---- History ----
+
+  runs = (query: RunsQuery = {}) =>
+    this.respond((): RunsPage => {
+      const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+      const latest = this.runList.reduce((max, r) => Math.max(max, r.id), 0);
+      const isProblem = (r: Run): boolean =>
+        r.result === RunResult.Rejected ||
+        r.result === RunResult.Interrupted ||
+        r.result === RunResult.NoFlow;
+      let matches = this.runList.filter(
+        (r) =>
+          (query.zoneId === undefined || r.zoneId === query.zoneId) &&
+          (query.result === undefined || r.result === query.result) &&
+          (!query.problems || isProblem(r)),
+      );
+      const since = query.since;
+      const before = query.before;
+      if (since !== undefined) {
+        matches = matches.filter((r) => r.id > since).sort((a, b) => a.id - b.id);
+      } else {
+        if (before !== undefined) matches = matches.filter((r) => r.id < before);
+        matches.sort((a, b) => b.id - a.id);
+      }
+      const page = matches.slice(0, limit);
+      const last = page[page.length - 1];
+      const more = matches.length > page.length;
+      return { runs: page, next: more && last ? last.id : null, latest };
+    });
+
+  run = (id: number) =>
+    this.respond((): Run => {
+      const found = this.runList.find((r) => r.id === id);
+      if (!found) fail(404, ErrorCode.InvalidValue, 'Run not found.');
+      return found;
+    });
+
+  // ---- Live stream ----
+
+  events(handler: EventHandler): () => void {
+    this.handlers.add(handler);
+    handler({ type: 'hello', now: this.now() });
+    return () => {
+      this.handlers.delete(handler);
+    };
+  }
+
+  // ---- Internals ----
+
+  /** Apply the simulated delay and return a copy, as if the data had crossed the network as JSON. */
+  private respond<T>(work: () => T): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const run = (): void => {
+        try {
+          resolve(structuredClone(work()));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      if (this.latencyMs > 0) setTimeout(run, this.latencyMs);
+      else run();
+    });
+  }
+
+  private emit(event: ControllerEvent): void {
+    for (const handler of this.handlers) handler(structuredClone(event));
+  }
+
+  private findZone(id: number): Zone {
+    const zone = this.zoneList.find((z) => z.id === id);
+    if (!zone) fail(404, ErrorCode.ZoneNotFound, 'Zone not found.', { params: { zoneId: id } });
+    return zone;
+  }
+
+  private findSource(id: number): Source {
+    const source = this.sourceList.find((s) => s.id === id);
+    if (!source) {
+      fail(404, ErrorCode.SourceNotFound, 'Source not found.', { params: { sourceId: id } });
+    }
+    return source;
+  }
+
+  private findSchedule(id: number): Schedule {
+    const s = this.scheduleList.find((x) => x.id === id);
+    if (!s) {
+      fail(404, ErrorCode.ScheduleNotFound, 'Schedule not found.', { params: { scheduleId: id } });
+    }
+    return s;
+  }
+
+  private checkRev(current: number, sent: number | undefined): void {
+    if (sent !== undefined && sent !== current) {
+      fail(412, ErrorCode.RevisionMismatch, 'This was changed elsewhere. Reload and try again.');
+    }
+  }
+
+  private requireValue<T>(value: T, allowed: T[], field: string): void {
+    if (!allowed.includes(value)) {
+      fail(400, ErrorCode.InvalidValue, `${field} is not valid.`, { field });
+    }
+  }
+
+  private requireSourceUsable(sourceId: number): void {
+    if (sourceId !== 1 && !(sourceId === 2 && this.cfg.dualSource)) {
+      fail(400, ErrorCode.SourceNotFound, 'That source is not in use.', { field: 'sourceId' });
+    }
+  }
+
+  /** Trim, collapse repeated spaces, then validate. Never strips characters. */
+  private cleanName(raw: unknown): string {
+    const name = typeof raw === 'string' ? raw.trim().replace(/ {2,}/g, ' ') : '';
+    const reject = (reason: NameInvalidReason, message: string): never =>
+      fail(400, ErrorCode.NameInvalid, message, { field: 'name', reason });
+    if (name.length === 0) reject(NameInvalidReason.Empty, 'A name is required.');
+    if (name.length > this.lim.nameMaxLength) {
+      reject(
+        NameInvalidReason.TooLong,
+        `A name can be at most ${this.lim.nameMaxLength} characters.`,
+      );
+    }
+    if (!NAME_PATTERN.test(name)) {
+      reject(NameInvalidReason.InvalidCharacter, 'That name has a character that is not allowed.');
+    }
+    return name;
+  }
+
+  /** The output must exist and be free, or already belong to `ownSourceId`. */
+  private checkOutput(output: number, ownSourceId?: SourceId): void {
+    if (!Number.isInteger(output) || output < 1 || output > this.lim.outputCount) {
+      fail(400, ErrorCode.InvalidValue, 'That output does not exist.', { field: 'output' });
+    }
+    const taken =
+      this.zoneList.some((z) => z.output === output) ||
+      this.sourceList.some((s) => s.output === output && s.id !== ownSourceId);
+    if (taken) {
+      fail(409, ErrorCode.OutputNotFree, `Output ${output} is in use.`, { params: { output } });
+    }
+  }
+
+  private isAllowed(zone: Zone, sourceId: SourceId): boolean {
+    if (zone.allowedWater === AllowedWater.Either) return true;
+    const only =
+      sourceId === 1 ? AllowedWater.FirstSourceOnly : AllowedWater.SecondSourceOnly;
+    return zone.allowedWater === only;
+  }
+
+  private isBusy(zoneId: number): boolean {
+    return (
+      this.runningList.some((r) => r.zoneId === zoneId) ||
+      this.queueList.some((q) => q.zoneId === zoneId)
+    );
+  }
+
+  private stateOf(sourceId: SourceId): SourceState {
+    return this.runningList.some((r) => r.sourceId === sourceId)
+      ? SourceState.Open
+      : SourceState.Closed;
+  }
+
+  private canStartNow(sourceId: SourceId): boolean {
+    if (this.runningList.length >= this.cfg.maxZonesAtOnce) return false;
+    if (this.overrideState.active || !this.cfg.oneSourceAtATime) return true;
+    return this.runningList.every((r) => r.sourceId === sourceId);
+  }
+
+  private beginRun(
+    zoneId: number,
+    sourceId: SourceId,
+    plannedSec: number,
+    origin: QueueOrigin,
+    scheduleId?: number,
+  ): void {
+    const wasClosed = this.stateOf(sourceId) === SourceState.Closed;
+    this.runningList.push({
+      zoneId,
+      sourceId,
+      startedAt: this.now(),
+      plannedSec,
+      origin,
+      ...(scheduleId !== undefined ? { scheduleId } : {}),
+    });
+    this.emit({ type: 'running', items: this.runningList.map(toRunningItem) });
+    if (wasClosed) this.emit({ type: 'sourceStatus', id: sourceId, state: SourceState.Open });
+  }
+
+  private finishRun(rec: RunningRec, result: RunResult): void {
+    const zone = this.zoneList.find((z) => z.id === rec.zoneId);
+    const source = this.sourceList.find((s) => s.id === rec.sourceId);
+    const actualSec = Math.min(this.now() - rec.startedAt, rec.plannedSec);
+    const scheduleName =
+      rec.scheduleId !== undefined
+        ? this.scheduleList.find((s) => s.id === rec.scheduleId)?.name
+        : undefined;
+    const run: Run = {
+      id: this.nextRunId++,
+      zoneId: rec.zoneId,
+      zoneOutput: zone?.output ?? 0,
+      zoneName: zone?.name ?? 'Removed zone',
+      sourceId: rec.sourceId,
+      origin: {
+        type: rec.origin,
+        ...(rec.scheduleId !== undefined ? { scheduleId: rec.scheduleId, scheduleName } : {}),
+      },
+      startedAt: rec.startedAt,
+      startTimeReliable: true,
+      plannedSec: rec.plannedSec,
+      actualSec,
+      result,
+      ...(source?.flowMeter ? { litres: Math.round(actualSec * 0.2) } : {}),
+    };
+    this.runList.push(run);
+    this.runningList = this.runningList.filter((r) => r !== rec);
+    this.emit({ type: 'run', run });
+    this.emit({ type: 'running', items: this.runningList.map(toRunningItem) });
+    if (this.stateOf(rec.sourceId) === SourceState.Closed) {
+      this.emit({ type: 'sourceStatus', id: rec.sourceId, state: SourceState.Closed });
+    }
+    this.promoteQueue();
+  }
+
+  /** Start waiting items, in order, while the rules allow. */
+  private promoteQueue(): void {
+    let changed = false;
+    for (;;) {
+      const next = this.queueList.find((q) => this.canStartNow(q.sourceId));
+      if (!next) break;
+      this.queueList = this.queueList.filter((q) => q !== next);
+      this.beginRun(next.zoneId, next.sourceId, next.durationSec, next.origin, next.scheduleId);
+      changed = true;
+    }
+    if (changed) this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+  }
+
+  private setBypass(value: Bypass): void {
+    if (!value.armed && !this.bypassState.armed) return;
+    this.bypassState = value;
+    this.emit({ type: 'bypass', value });
+  }
+
+  private setOverride(value: Override): void {
+    if (value.active === this.overrideState.active) return;
+    this.overrideState = value;
+    this.emit({ type: 'override', value });
+  }
+
+  // ---- Schedules ----
+
+  private throwFirst(errors: ApiErrorBody[]): void {
+    const first = errors[0];
+    if (first) throw new ApiError(first.code === ErrorCode.NameInvalid ? 400 : 422, first);
+  }
+
+  private scheduleErrors(draft: ScheduleDraft): ApiErrorBody[] {
+    const errors: ApiErrorBody[] = [];
+    const bad = (field: string, message: string, params?: ErrorParams): void => {
+      errors.push({
+        code: ErrorCode.ScheduleInvalid,
+        message,
+        field,
+        ...(params ? { params } : {}),
+      });
+    };
+    try {
+      this.cleanName(draft.name);
+    } catch (e) {
+      if (e instanceof ApiError) {
+        errors.push({ code: e.code, message: e.message, field: 'name', reason: e.reason });
+      }
+    }
+    if (!TIME_PATTERN.test(draft.startTime)) bad('startTime', 'Start time must be HH:MM.');
+    if (draft.repeat.type === RepeatType.Weekly) {
+      if (draft.repeat.days.length !== 7) bad('repeat', 'Pick days of the week.');
+      else if (!draft.repeat.days.some(Boolean)) bad('repeat', 'Choose at least one day.');
+    } else if (!DATE_PATTERN.test(draft.repeat.date)) {
+      bad('repeat', 'A date is required.');
+    }
+    if (draft.sourceId !== 1 && !(draft.sourceId === 2 && this.cfg.dualSource)) {
+      bad('sourceId', 'That source is not in use.');
+    }
+    if (
+      !Number.isInteger(draft.zonesAtOnce) ||
+      draft.zonesAtOnce < 1 ||
+      draft.zonesAtOnce > this.cfg.maxZonesAtOnce
+    ) {
+      bad('zonesAtOnce', `Zones at once must be 1 to ${this.cfg.maxZonesAtOnce}.`, {
+        max: this.cfg.maxZonesAtOnce,
+      });
+    }
+    const seen = new Set<number>();
+    for (const z of draft.zones) {
+      if (!this.zoneList.some((x) => x.id === z.zoneId) || seen.has(z.zoneId)) {
+        bad('zones', 'A zone is missing or repeated.');
+      }
+      seen.add(z.zoneId);
+      if (!Number.isInteger(z.durationSec) || z.durationSec < 1 || z.durationSec > this.lim.maxRunSec) {
+        bad('zones', 'A zone time is out of range.', { maxSec: this.lim.maxRunSec });
+      }
+    }
+    return errors;
+  }
+
+  /** Total run time, running `zonesAtOnce` zones together in turn. */
+  private totalSec(s: Pick<Schedule, 'zones' | 'zonesAtOnce'>): number {
+    const per = Math.max(1, s.zonesAtOnce);
+    let total = 0;
+    for (let i = 0; i < s.zones.length; i += per) {
+      total += Math.max(...s.zones.slice(i, i + per).map((z) => z.durationSec));
+    }
+    return total;
+  }
+
+  private startSec(s: Schedule): number {
+    const m = TIME_PATTERN.exec(s.startTime);
+    return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 : 0;
+  }
+
+  private daysOf(s: Schedule): Set<number> {
+    if (s.repeat.type === RepeatType.Weekly) {
+      return new Set(s.repeat.days.flatMap((on, i) => (on ? [i] : [])));
+    }
+    return new Set([weekdayMonFirst(new Date(`${s.repeat.date}T00:00:00Z`))]);
+  }
+
+  private scheduleWarnings(s: Schedule): ScheduleWarning[] {
+    const warnings: ScheduleWarning[] = [];
+    if (s.zones.length === 0) warnings.push(ScheduleWarning.NoZones);
+    const start = this.startSec(s);
+    const end = start + this.totalSec(s);
+    if (end > DAY) warnings.push(ScheduleWarning.EndsAfterMidnight);
+    const notAllowed = s.zones.some((sz) => {
+      const zone = this.zoneList.find((x) => x.id === sz.zoneId);
+      return zone !== undefined && !this.isAllowed(zone, s.sourceId);
+    });
+    if (notAllowed) warnings.push(ScheduleWarning.ZoneNotAllowedOnSource);
+    const mine = this.daysOf(s);
+    const overlaps = this.scheduleList.some((o) => {
+      if (o.id === s.id || ![...this.daysOf(o)].some((d) => mine.has(d))) return false;
+      const oStart = this.startSec(o);
+      return start < oStart + this.totalSec(o) && oStart < end;
+    });
+    if (overlaps) warnings.push(ScheduleWarning.OverlapsOtherSchedule);
+    return warnings;
+  }
+
+  private decorate(s: Schedule): Schedule {
+    const nextRunAt = this.computeNextRun(s);
+    const out: Schedule = { ...s, warnings: this.scheduleWarnings(s) };
+    if (nextRunAt !== undefined) {
+      out.nextRunAt = nextRunAt;
+      out.estimatedEndAt = nextRunAt + this.totalSec(s);
+    }
+    return out;
+  }
+
+  private computeNextRun(s: Schedule): number | undefined {
+    if (s.zones.length === 0) return undefined;
+    const now = this.now();
+    const offset = this.startSec(s);
+    const midnight = new Date(now * 1000);
+    midnight.setUTCHours(0, 0, 0, 0);
+    for (let d = 0; d < 400; d++) {
+      const day = new Date(midnight.getTime() + d * DAY * 1000);
+      const at = day.getTime() / 1000 + offset;
+      if (at <= now) continue;
+      const date = isoDate(day);
+      const occurs =
+        s.repeat.type === RepeatType.Once
+          ? s.repeat.date === date
+          : s.repeat.days[weekdayMonFirst(day)];
+      if (!occurs) continue;
+      if (s.pausedUntil && date < s.pausedUntil) continue;
+      if (this.skipped.has(`${s.id}:${date}`)) continue;
+      if (s.season && !inSeason(s.season, day.getUTCMonth() + 1, day.getUTCDate())) continue;
+      return at;
+    }
+    return undefined;
+  }
+
+  // ---- Example data ----
+
+  private seed(): void {
+    this.sourceList = [
+      {
+        id: 1,
+        name: 'Mains',
+        icon: 'Droplet',
+        colour: '#9dd3ff',
+        switching: SourceSwitching.Automatic,
+        output: 1,
+        flowMeter: true,
+        rev: 1,
+      },
+      {
+        id: 2,
+        name: 'Recycled',
+        icon: 'Recycle',
+        colour: '#d4f26b',
+        switching: SourceSwitching.Automatic,
+        output: 2,
+        flowMeter: false,
+        rev: 1,
+      },
+    ];
+    const names = [
+      'Front lawn',
+      'Back lawn',
+      'Veg beds',
+      'Herbs',
+      'Hedge',
+      'Fruit trees',
+      'Greenhouse',
+      'Side border',
+    ];
+    this.zoneList = names.map((name, i) => ({
+      id: this.nextZoneId++,
+      output: i + 3,
+      name,
+      allowedWater:
+        name === 'Veg beds' || name === 'Herbs' ? AllowedWater.FirstSourceOnly : AllowedWater.Either,
+      rev: 1,
+    }));
+    this.scheduleList = [
+      {
+        id: this.nextScheduleId++,
+        name: 'Morning lawns',
+        startTime: '05:30',
+        repeat: { type: RepeatType.Weekly, days: [true, false, true, false, true, false, false] },
+        sourceId: 2,
+        zones: [
+          { zoneId: 1, durationSec: 900 },
+          { zoneId: 2, durationSec: 900 },
+        ],
+        zonesAtOnce: 1,
+        rev: 1,
+      },
+    ];
+    const now = this.now();
+    const history: [number, SourceId, number, RunResult][] = [
+      [1, 2, 1, RunResult.Completed],
+      [2, 2, 1, RunResult.Completed],
+      [3, 1, 2, RunResult.Stopped],
+      [4, 1, 2, RunResult.Completed],
+    ];
+    history.forEach(([zoneId, sourceId, daysAgo, result], i) => {
+      const zone = this.zoneList.find((z) => z.id === zoneId);
+      if (!zone) return;
+      this.runList.push({
+        id: this.nextRunId++,
+        zoneId,
+        zoneOutput: zone.output,
+        zoneName: zone.name,
+        sourceId,
+        origin: { type: QueueOrigin.Manual },
+        startedAt: now - daysAgo * DAY + i * 1200,
+        startTimeReliable: true,
+        plannedSec: 900,
+        actualSec: result === RunResult.Stopped ? 420 : 900,
+        result,
+      });
+    });
+  }
+}
