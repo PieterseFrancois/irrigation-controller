@@ -209,6 +209,9 @@ importers:
       '@irrigation/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@irrigation/components':
+        specifier: workspace:*
+        version: link:../../packages/components
       '@irrigation/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -239,6 +242,25 @@ importers:
         version: 8.4.2(jiti@2.7.0)
 
   packages/api:
+    devDependencies:
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/components:
+    dependencies:
+      '@irrigation/api':
+        specifier: workspace:*
+        version: link:../api
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.3.0)
+      lucide-preact:
+        specifier: ^1.89.0
+        version: 1.89.0(preact@11.3.0)
+      preact:
+        specifier: ^11.3.0
+        version: 11.3.0
     devDependencies:
       typescript:
         specifier: ^7.0.2

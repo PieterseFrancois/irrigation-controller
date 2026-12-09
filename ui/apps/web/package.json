@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@irrigation/api": "workspace:*",
+    "@irrigation/components": "workspace:*",
     "@irrigation/tokens": "workspace:*",
     "@preact/signals": "^2.11.4",
     "lucide-preact": "^1.89.0",
