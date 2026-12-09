@@ -205,13 +205,11 @@ export class MockController implements ControllerAdapter {
     });
 
   clock = () =>
-    this.respond(
-      (): ClockInfo => ({
-        now: this.now(),
-        clockValid: true,
-        uptimeSec: this.now() - this.bootedAt,
-      }),
-    );
+    this.respond((): ClockInfo => ({
+      now: this.now(),
+      clockValid: true,
+      uptimeSec: this.now() - this.bootedAt,
+    }));
 
   // ---- Configuration ----
 
@@ -411,12 +409,10 @@ export class MockController implements ControllerAdapter {
     });
 
   validateSchedule = (draft: ScheduleDraft) =>
-    this.respond(
-      (): ScheduleValidation => ({
-        errors: this.scheduleErrors(draft),
-        warnings: this.scheduleWarnings({ ...draft, id: 0, rev: 0 }),
-      }),
-    );
+    this.respond((): ScheduleValidation => ({
+      errors: this.scheduleErrors(draft),
+      warnings: this.scheduleWarnings({ ...draft, id: 0, rev: 0 }),
+    }));
 
   // ---- Actions ----
 
@@ -690,8 +686,7 @@ export class MockController implements ControllerAdapter {
 
   private isAllowed(zone: Zone, sourceId: SourceId): boolean {
     if (zone.allowedWater === AllowedWater.Either) return true;
-    const only =
-      sourceId === 1 ? AllowedWater.FirstSourceOnly : AllowedWater.SecondSourceOnly;
+    const only = sourceId === 1 ? AllowedWater.FirstSourceOnly : AllowedWater.SecondSourceOnly;
     return zone.allowedWater === only;
   }
 
@@ -843,7 +838,11 @@ export class MockController implements ControllerAdapter {
         bad('zones', 'A zone is missing or repeated.');
       }
       seen.add(z.zoneId);
-      if (!Number.isInteger(z.durationSec) || z.durationSec < 1 || z.durationSec > this.lim.maxRunSec) {
+      if (
+        !Number.isInteger(z.durationSec) ||
+        z.durationSec < 1 ||
+        z.durationSec > this.lim.maxRunSec
+      ) {
         bad('zones', 'A zone time is out of range.', { maxSec: this.lim.maxRunSec });
       }
     }
@@ -967,7 +966,9 @@ export class MockController implements ControllerAdapter {
       output: i + 3,
       name,
       allowedWater:
-        name === 'Veg beds' || name === 'Herbs' ? AllowedWater.FirstSourceOnly : AllowedWater.Either,
+        name === 'Veg beds' || name === 'Herbs'
+          ? AllowedWater.FirstSourceOnly
+          : AllowedWater.Either,
       rev: 1,
     }));
     this.scheduleList = [
