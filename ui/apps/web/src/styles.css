@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: MIT */
+/* The only CSS entry point. All styling is Tailwind classes in the components. */
+@import 'tailwindcss';
+@import '@irrigation/tokens/theme.css';
