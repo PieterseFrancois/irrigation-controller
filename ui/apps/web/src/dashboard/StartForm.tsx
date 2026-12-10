@@ -56,6 +56,7 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
     store.sourcesById.value.size > 0 ? [...store.sourcesById.value.values()] : [],
   );
   const fault = controllerFault(store.alerts.data.value ?? []);
+  const online = store.online.value;
 
   function report(error: unknown): void {
     setProblem(error instanceof ApiError ? error.message : 'Could not reach the controller.');
@@ -132,7 +133,11 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
         </section>
       ) : null}
 
-      {fault ? (
+      {!online ? (
+        <p class="text-secondary text-warning">
+          Offline. Starting works again when the controller is back.
+        </p>
+      ) : fault ? (
         <p
           role="alert"
           class="rounded-md border border-error bg-error-bg px-3 py-2 text-body text-error"
@@ -155,7 +160,7 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
 
       <Button
         block
-        disabled={busy || fault !== undefined}
+        disabled={busy || fault !== undefined || !online}
         icon={Play}
         accent={bypassOn ? 'var(--color-warning)' : source?.colour}
         onClick={() => void start()}

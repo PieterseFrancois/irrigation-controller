@@ -92,7 +92,7 @@ export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () =
         block
         variant={ButtonVariant.Remove}
         icon={X}
-        disabled={busy}
+        disabled={busy || !store.online.value}
         onClick={() => void remove()}
       >
         Remove from queue

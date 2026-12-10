@@ -44,7 +44,7 @@ function ZonesAtOnceStepper() {
           <button
             type="button"
             aria-label="Fewer zones at once"
-            disabled={settings.maxZonesAtOnce <= 1}
+            disabled={settings.maxZonesAtOnce <= 1 || !store.online.value}
             onClick={() => void change(settings.maxZonesAtOnce - 1)}
             class={roundButton}
           >
@@ -56,7 +56,7 @@ function ZonesAtOnceStepper() {
           <button
             type="button"
             aria-label="More zones at once"
-            disabled={settings.maxZonesAtOnce >= max}
+            disabled={settings.maxZonesAtOnce >= max || !store.online.value}
             onClick={() => void change(settings.maxZonesAtOnce + 1)}
             class={roundButton}
           >
@@ -90,6 +90,7 @@ export function QueueList() {
       ) : null}
       <ReorderList
         label="Waiting zones, in order"
+        disabled={!store.online.value}
         items={queue}
         itemKey={(item) => item.id}
         onReorder={(keys) => controller.reorderQueue(keys as number[])}
@@ -129,6 +130,7 @@ export function QueueList() {
               <Button
                 variant={ButtonVariant.Remove}
                 size={ButtonSize.Slim}
+                disabled={!store.online.value}
                 onClick={() => void controller.removeFromQueue(item.id).catch(console.error)}
               >
                 Remove
