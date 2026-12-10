@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-import { Minus, Plus } from 'lucide-preact';
+import { GripVertical, Minus, Plus } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError } from '@irrigation/api';
 import {
   Button,
   ButtonSize,
   ButtonVariant,
+  ReorderList,
   SourceChip,
   SourceChipSize,
 } from '@irrigation/components';
@@ -82,12 +83,24 @@ export function QueueList() {
 
   return (
     <div class="mt-2 rounded-md border border-edge bg-glass p-3">
-      <ol class="flex flex-col gap-3">
-        {queue.map((item, index) => {
+      {queue.length > 1 ? (
+        <p class="mb-3 text-secondary text-text-muted">
+          Hold a row, then drag to reorder. With a keyboard, use Alt and the up or down arrow.
+        </p>
+      ) : null}
+      <ReorderList
+        label="Waiting zones, in order"
+        items={queue}
+        itemKey={(item) => item.id}
+        onReorder={(keys) => controller.reorderQueue(keys as number[])}
+        renderItem={(item, { index }) => {
           const zone = zones.get(item.zoneId);
           const source = sources.get(item.sourceId);
           return (
-            <li key={item.id} class="flex items-center gap-3">
+            <div class="flex items-center gap-3">
+              {queue.length > 1 ? (
+                <GripVertical size={18} aria-hidden class="shrink-0 text-text-muted" />
+              ) : null}
               <span
                 aria-hidden
                 class="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-text-muted text-label tabular"
@@ -120,10 +133,10 @@ export function QueueList() {
               >
                 Remove
               </Button>
-            </li>
+            </div>
           );
-        })}
-      </ol>
+        }}
+      />
       <div class="mt-3">
         <ZonesAtOnceStepper />
       </div>
