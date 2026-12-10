@@ -48,7 +48,7 @@ export function Notice({ tone, children, action }: NoticeProps) {
         <button
           type="button"
           onClick={action.onClick}
-          class={`${pressable} min-h-touch min-w-touch shrink-0 rounded-pill border-[1.5px] border-current px-4 text-label ${actionHover[tone]}`}
+          class={`${pressable} h-11 min-h-touch min-w-touch shrink-0 rounded-pill border-[1.5px] border-current px-5 text-label ${actionHover[tone]}`}
         >
           {action.label}
         </button>

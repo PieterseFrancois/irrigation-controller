@@ -35,7 +35,7 @@ export function Banner({ kind, message, action }: BannerProps) {
           <button
             type="button"
             onClick={action.onClick}
-            class={`${pressable} min-h-touch min-w-touch rounded-pill border-[1.5px] border-current px-4 text-label ${
+            class={`${pressable} h-11 min-h-touch min-w-touch rounded-pill border-[1.5px] border-current px-5 text-label ${
               offline ? 'hover:bg-on-error/15' : 'hover:bg-on-warning/15'
             }`}
           >
