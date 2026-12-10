@@ -10,7 +10,7 @@ import {
   zoneState,
   type ZoneState,
 } from './model';
-import type { Source } from '@irrigation/api';
+import type { Source, Zone } from '@irrigation/api';
 
 /** What goes on the right of a zone row. State is always a word or a figure, never colour alone. */
 function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined }) {
@@ -41,8 +41,15 @@ function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined 
   }
 }
 
-/** The list of zones, each with what it is doing now. Starting a zone comes in a later step. */
-export function ZonesCard() {
+/** The list of zones, each with what it is doing now. Tapping an idle zone opens the start sheet. */
+export function ZonesCard({
+  onStart,
+  selectedZoneId,
+}: {
+  onStart: (zone: Zone) => void;
+  /** The zone whose start panel is open, marked in the list. */
+  selectedZoneId?: number;
+}) {
   const zones = store.zones.data.value;
   const running = store.running.data.value ?? [];
   const queue = store.queue.data.value ?? [];
@@ -56,7 +63,7 @@ export function ZonesCard() {
       <h2 id="zones-heading" class="text-subheading">
         Zones
       </h2>
-      <p class="mb-3 text-secondary text-text-muted">Every zone and what it is doing</p>
+      <p class="mb-3 text-secondary text-text-muted">Tap a zone to start it</p>
 
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">
@@ -75,10 +82,15 @@ export function ZonesCard() {
             .map((zone) => {
               const state = zoneState(zone, running, queue, alerts);
               return (
-                <li key={zone.id} class="border-t border-edge first:border-t-0">
+                <li
+                  key={zone.id}
+                  aria-current={zone.id === selectedZoneId ? 'true' : undefined}
+                  class={`border-t border-edge first:border-t-0 ${zone.id === selectedZoneId ? 'bg-glass' : ''}`}
+                >
                   <ZoneRow
                     output={zone.output}
                     name={zone.name}
+                    onClick={state.kind === ZoneStateKind.Idle ? () => onStart(zone) : undefined}
                     caption={zoneCaption(
                       zone,
                       state,
