@@ -5,7 +5,7 @@ import { ApiError, type QueueItem } from '@irrigation/api';
 import { Button, ButtonVariant, SourceChip } from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
-import { formatDuration } from './model';
+import { durationFigure } from './model';
 import { estimateQueue, queuePosition } from './queueModel';
 import { clockTime } from './startModel';
 
@@ -17,6 +17,7 @@ export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () =
   const dualSource = store.settings.data.value?.dualSource ?? false;
   const queue = store.queue.data.value ?? [];
   const { position, of } = queuePosition(queue, item.id);
+  const figure = durationFigure(item.durationSec);
 
   const settings = store.settings.data.value;
   const limits = store.limits.data.value;
@@ -64,7 +65,10 @@ export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () =
         </div>
         <div class="rounded-md border border-edge bg-glass p-3">
           <p class="text-secondary text-text-muted">Will run for</p>
-          <p class="text-heading tabular">{formatDuration(item.durationSec)}</p>
+          <p class="text-display tabular">
+            {figure.value}
+            <span class="ml-1 text-label text-text-muted">{figure.unit}</span>
+          </p>
         </div>
       </div>
 

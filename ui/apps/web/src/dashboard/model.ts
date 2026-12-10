@@ -142,3 +142,15 @@ export function controllerFault(alerts: Alert[]): Alert | undefined {
     (a) => a.code === ErrorCode.OutputFault || a.code === ErrorCode.OutputFaultLatched,
   );
 }
+
+/** A run length as a big figure and a small unit: 15 min, 6:40 min, 45 sec. */
+export function durationFigure(totalSec: number): { value: string; unit: string } {
+  const sec = Math.max(0, Math.round(totalSec));
+  if (sec < 60) return { value: String(sec), unit: 'sec' };
+  const min = Math.floor(sec / 60);
+  const rest = sec % 60;
+  return {
+    value: rest === 0 ? String(min) : `${min}:${String(rest).padStart(2, '0')}`,
+    unit: 'min',
+  };
+}

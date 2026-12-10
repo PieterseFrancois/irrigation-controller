@@ -16,6 +16,7 @@ import {
   allowedWaterLabel,
   controllerFault,
   formatClock,
+  durationFigure,
   formatDuration,
   restrictedSource,
   runProgress,
@@ -248,5 +249,18 @@ describe('controllerFault', () => {
   it('is nothing for other alerts', () => {
     expect(controllerFault([])).toBeUndefined();
     expect(controllerFault([fault('ClockNotValid')])).toBeUndefined();
+  });
+});
+
+describe('durationFigure', () => {
+  it.each([
+    [900, '15', 'min'],
+    [60, '1', 'min'],
+    [400, '6:40', 'min'],
+    [3600, '60', 'min'],
+    [45, '45', 'sec'],
+    [0, '0', 'sec'],
+  ])('%d seconds is %s %s', (sec, value, unit) => {
+    expect(durationFigure(sec)).toEqual({ value, unit });
   });
 });
