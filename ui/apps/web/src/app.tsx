@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { AppShell } from './layout/AppShell';
 import { Route, currentRoute } from './lib/router';
+import { Dashboard } from './pages/Dashboard';
 import { Gallery } from './pages/Gallery';
 import { Placeholder } from './pages/Placeholder';
 
@@ -21,9 +22,7 @@ function Page() {
       if (import.meta.env.DEV) return <Gallery />;
       return <Placeholder title="Not found" note="There is no such page." />;
     default:
-      return (
-        <Placeholder title="Dashboard" note="Site map or list, running zones, queue and alerts." />
-      );
+      return <Dashboard />;
   }
 }
 
