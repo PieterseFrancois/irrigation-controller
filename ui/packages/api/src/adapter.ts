@@ -78,6 +78,8 @@ export type SourceUpdate = {
   switching?: SourceSwitching;
   output?: number;
   flowMeter?: boolean;
+  /** A whole number of at least 1, or null to remove the limit. */
+  maxZonesAtOnce?: number | null;
 };
 
 export type SettingsUpdate = Partial<Omit<Settings, 'rev'>>;
@@ -131,6 +133,9 @@ export interface ControllerAdapter {
   cancelBypass(): Promise<void>;
   startOverride(confirm: boolean): Promise<Override>;
   clearOverride(): Promise<void>;
+
+  /** Clear a latched output fault (`OutputFaultLatched`). Needs the Admin scope later. */
+  clearFault(): Promise<void>;
 
   // History
   /** One small entry per zone that has run, for captions and the start sheet's defaults. */

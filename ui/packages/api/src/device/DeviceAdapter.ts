@@ -151,6 +151,7 @@ export class DeviceAdapter implements ControllerAdapter {
     const qs = params.toString();
     return this.get<RunsPage>(qs ? `/runs?${qs}` : '/runs');
   };
+  clearFault = () => this.request<void>('POST', '/controller/clear-fault');
   lastStarts = () => this.get<ZoneLastStart[]>('/zones/last-starts');
   run = (id: number) => this.get<Run>(`/runs/${id}`);
 

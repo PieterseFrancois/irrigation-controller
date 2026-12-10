@@ -14,6 +14,9 @@ const looks: Record<RunResult, Look> = {
   [RunResult.Interrupted]: { label: 'Interrupted', Icon: TriangleAlert, colour: 'text-warning' },
   [RunResult.NoFlow]: { label: 'No flow', Icon: TriangleAlert, colour: 'text-warning' },
   [RunResult.Skipped]: { label: 'Skipped', Icon: SkipForward, colour: 'text-text-muted' },
+  // Reserved for the flow meter slice. Placeholder looks until the badges are designed (spec Q16).
+  [RunResult.HighFlow]: { label: 'High flow', Icon: TriangleAlert, colour: 'text-warning' },
+  [RunResult.NoPressure]: { label: 'No pressure', Icon: TriangleAlert, colour: 'text-warning' },
 };
 
 export function StatusBadge({ result }: { result: RunResult }) {

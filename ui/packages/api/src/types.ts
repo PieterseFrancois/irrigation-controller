@@ -27,6 +27,10 @@ export enum RunResult {
   Interrupted = 'Interrupted',
   NoFlow = 'NoFlow',
   Skipped = 'Skipped',
+  /** Reserved for the flow meter slice: far more water than the zone's learnt flow. */
+  HighFlow = 'HighFlow',
+  /** Reserved for the flow meter slice: a pressure input reports no water. */
+  NoPressure = 'NoPressure',
 }
 
 export enum OutputUse {
@@ -74,7 +78,9 @@ export enum ErrorCode {
   DurationTooLong = 'DurationTooLong',
   ZoneAlreadyRunning = 'ZoneAlreadyRunning',
   SourceConflict = 'SourceConflict',
+  TooManyValves = 'TooManyValves',
   OutputFault = 'OutputFault',
+  OutputFaultLatched = 'OutputFaultLatched',
   ClockNotValid = 'ClockNotValid',
   ScheduleInvalid = 'ScheduleInvalid',
   OverrideNotAvailable = 'OverrideNotAvailable',
@@ -110,6 +116,8 @@ export type Source = {
   /** Only an Automatic source has an output. */
   output?: number;
   flowMeter: boolean;
+  /** Optional limit on zones running at once on this source. Unset: only the global cap applies. */
+  maxZonesAtOnce?: number;
   rev: number;
 };
 
@@ -138,7 +146,13 @@ export type Settings = {
 };
 
 /** From firmware configuration. */
-export type Limits = { maxRunSec: number; outputCount: number; nameMaxLength: number };
+export type Limits = {
+  maxRunSec: number;
+  outputCount: number;
+  nameMaxLength: number;
+  /** The most valves (zones plus open automatic source valves) the supply can hold open at once. */
+  maxValvesEnergised: number;
+};
 
 export type MonthDay = { month: number; day: number };
 
