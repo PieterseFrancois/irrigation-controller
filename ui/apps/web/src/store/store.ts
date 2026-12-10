@@ -83,6 +83,11 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   ];
 
   const connection = signal(Connection.Connecting);
+  /**
+   * False only once the controller has gone quiet. Anything that starts or changes something is
+   * disabled then. Stopping stays possible: it is a safety action, and it can only fail with a message.
+   */
+  const online = computed(() => connection.value !== Connection.Offline);
   /** Bumps whenever a run finishes, so History and totals know to fetch again. */
   const runsVersion = signal(0);
   /** Controller time in seconds, updated every second. Countdowns read this. */
@@ -213,6 +218,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     nextSchedule,
     lastStarts,
     connection,
+    online,
     runsVersion,
     nowSec,
     zonesById,

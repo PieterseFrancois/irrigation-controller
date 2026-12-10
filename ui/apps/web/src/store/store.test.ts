@@ -195,11 +195,14 @@ describe('connection', () => {
     vi.advanceTimersByTime(14_999);
     expect(store.connection.value).toBe(Connection.Online);
 
+    expect(store.online.value).toBe(true);
     vi.advanceTimersByTime(1);
     expect(store.connection.value).toBe(Connection.Offline);
+    expect(store.online.value).toBe(false);
 
     stream.send({ type: 'heartbeat' });
     expect(store.connection.value).toBe(Connection.Online);
+    expect(store.online.value).toBe(true);
   });
 
   it('goes offline when the stream never starts', () => {
