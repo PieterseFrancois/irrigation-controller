@@ -6,9 +6,11 @@ import {
   BannerKind,
   Button,
   ButtonVariant,
+  Dialog,
   HoldButton,
   RangeButton,
   SegmentedSwitch,
+  Sheet,
   SourceChip,
   StatusBadge,
   ZoneFigure,
@@ -33,6 +35,10 @@ export function Gallery() {
   const [metric, setMetric] = useState('litres');
   const [range, setRange] = useState('last7');
   const [holdResult, setHoldResult] = useState('Not run yet');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [atOnce, setAtOnce] = useState('3');
+  const [outcome, setOutcome] = useState('Nothing chosen yet');
 
   return (
     <>
@@ -161,6 +167,77 @@ export function Gallery() {
           }}
         />
         <p class="text-secondary text-text-muted">Result: {holdResult}</p>
+      </Section>
+
+      <Section title="Dialog and sheet">
+        <div class="flex flex-wrap gap-3">
+          <Button variant={ButtonVariant.Ghost} onClick={() => setDialogOpen(true)}>
+            Open dialog
+          </Button>
+          <Button variant={ButtonVariant.Ghost} onClick={() => setSheetOpen(true)}>
+            Open sheet
+          </Button>
+        </div>
+        <p class="text-secondary text-text-muted">Result: {outcome}</p>
+        <Dialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          title="Delete Front lawns?"
+          actions={
+            <>
+              <Button
+                variant={ButtonVariant.Remove}
+                icon={Trash2}
+                block
+                onClick={() => {
+                  setOutcome('Deleted');
+                  setDialogOpen(false);
+                }}
+              >
+                Delete schedule
+              </Button>
+              <Button
+                variant={ButtonVariant.Ghost}
+                block
+                onClick={() => {
+                  setOutcome('Kept');
+                  setDialogOpen(false);
+                }}
+              >
+                Keep it
+              </Button>
+            </>
+          }
+        >
+          This removes the schedule and its 18:30 runs. Your zones and their settings are not
+          affected. This can not be undone.
+        </Dialog>
+        <Sheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          title="Most zones at once"
+          footer={
+            <Button
+              block
+              onClick={() => {
+                setOutcome(`Saved ${atOnce}`);
+                setSheetOpen(false);
+              }}
+            >
+              Save
+            </Button>
+          }
+        >
+          <SegmentedSwitch
+            label="Most zones at once"
+            value={atOnce}
+            onChange={setAtOnce}
+            options={['1', '2', '3', '4'].map((n) => ({ value: n, label: n }))}
+          />
+          <p class="mt-3 text-secondary text-text-muted">
+            Up to 14, the zones you have set up. Schedules and the dashboard stop at this number.
+          </p>
+        </Sheet>
       </Section>
 
       <Section title="Banner">
