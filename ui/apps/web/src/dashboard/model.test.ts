@@ -14,9 +14,11 @@ import {
 import {
   ZoneStateKind,
   formatClock,
+  formatDuration,
   restrictedSource,
   statusSummary,
   zoneCaption,
+  zoneSourceMark,
   zoneState,
 } from './model';
 
@@ -142,5 +144,59 @@ describe('formatClock', () => {
     [61.9, '1:01'],
   ])('%d seconds reads %s', (sec, text) => {
     expect(formatClock(sec)).toBe(text);
+  });
+});
+
+describe('zoneCaption with a last start', () => {
+  const idle = { kind: ZoneStateKind.Idle } as const;
+  const last = { durationSec: 1200, sourceId: 2 as const };
+
+  it('shows the time and the water it last used', () => {
+    expect(zoneCaption(zone(1), idle, sources, true, last)).toBe('20 min, Recycled');
+  });
+
+  it('shows "only" for a zone tied to one source, whatever it last used', () => {
+    expect(zoneCaption(zone(1, AllowedWater.FirstSourceOnly), idle, sources, true, last)).toBe(
+      '20 min, Mains only',
+    );
+  });
+
+  it('shows only the time with one source', () => {
+    expect(zoneCaption(zone(1), idle, sources, false, last)).toBe('20 min');
+  });
+
+  it('falls back to the allowed water for a zone that never ran', () => {
+    expect(zoneCaption(zone(1), idle, sources, true, undefined)).toBe('Either source');
+  });
+
+  it('drops the water when the source it used no longer exists', () => {
+    expect(zoneCaption(zone(1), idle, new Map(), true, last)).toBe('20 min');
+  });
+});
+
+describe('zoneSourceMark', () => {
+  const last = { durationSec: 600, sourceId: 2 as const };
+
+  it('is the tied source, else the last used, else none', () => {
+    expect(zoneSourceMark(zone(1, AllowedWater.FirstSourceOnly), sources, true, last)?.id).toBe(1);
+    expect(zoneSourceMark(zone(1), sources, true, last)?.id).toBe(2);
+    expect(zoneSourceMark(zone(1), sources, true)).toBeUndefined();
+  });
+
+  it('is nothing with one source', () => {
+    expect(zoneSourceMark(zone(1), sources, false, last)).toBeUndefined();
+  });
+});
+
+describe('formatDuration', () => {
+  it.each([
+    [1200, '20 min'],
+    [60, '1 min'],
+    [45, '45 s'],
+    [400, '6 min 40 s'],
+    [0, '0 s'],
+    [3600, '60 min'],
+  ])('%d seconds reads %s', (sec, text) => {
+    expect(formatDuration(sec)).toBe(text);
   });
 });

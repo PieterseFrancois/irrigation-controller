@@ -7,6 +7,7 @@ import {
   type Source,
   type Zone,
 } from '@irrigation/api';
+import type { LastStart } from '../store/lastStarts';
 
 export enum ZoneStateKind {
   Idle = 'Idle',
@@ -48,12 +49,26 @@ export function restrictedSource(zone: Zone, sources: Map<number, Source>): Sour
   return undefined;
 }
 
-/** The second line of a zone row. Source names are the user's own, never fixed words. */
+/** A run length for people: "20 min", "45 s", "6 min 40 s". */
+export function formatDuration(totalSec: number): string {
+  const sec = Math.max(0, Math.round(totalSec));
+  if (sec < 60) return `${sec} s`;
+  const min = Math.floor(sec / 60);
+  const rest = sec % 60;
+  return rest === 0 ? `${min} min` : `${min} min ${rest} s`;
+}
+
+/**
+ * The second line of a zone row. Source names are the user's own, never fixed words.
+ * An idle zone that has run before shows what it ran with: "20 min, Recycled", or "10 min, Mains
+ * only" when it is tied to one source. A zone that has never run shows what water it may use.
+ */
 export function zoneCaption(
   zone: Zone,
   state: ZoneState,
   sources: Map<number, Source>,
   dualSource: boolean,
+  lastStart?: LastStart,
 ): string {
   switch (state.kind) {
     case ZoneStateKind.Fault:
@@ -63,11 +78,30 @@ export function zoneCaption(
     case ZoneStateKind.Queued:
       return `Waiting, ${sources.get(state.item.sourceId)?.name ?? ''}`.replace(/, $/, '');
     case ZoneStateKind.Idle: {
-      if (!dualSource) return 'Ready';
       const only = restrictedSource(zone, sources);
+      if (lastStart) {
+        const time = formatDuration(lastStart.durationSec);
+        if (!dualSource) return time;
+        const water = only ? `${only.name} only` : sources.get(lastStart.sourceId)?.name;
+        return water ? `${time}, ${water}` : time;
+      }
+      if (!dualSource) return 'Ready';
       return only ? `${only.name} only` : 'Either source';
     }
   }
+}
+
+/** The source to mark a zone row with: the one it is tied to, else the one it last used. */
+export function zoneSourceMark(
+  zone: Zone,
+  sources: Map<number, Source>,
+  dualSource: boolean,
+  lastStart?: LastStart,
+): Source | undefined {
+  if (!dualSource) return undefined;
+  return (
+    restrictedSource(zone, sources) ?? (lastStart ? sources.get(lastStart.sourceId) : undefined)
+  );
 }
 
 /** The one line that sums up the water: "2 running, 1 waiting". */
