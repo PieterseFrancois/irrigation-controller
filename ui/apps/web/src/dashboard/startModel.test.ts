@@ -12,6 +12,7 @@ import {
   allowedSources,
   defaultStart,
   doneAtLabel,
+  effectiveSource,
   willQueue,
 } from './startModel';
 
@@ -146,5 +147,25 @@ describe('doneAtLabel', () => {
     const noon = Date.UTC(2027, 0, 15, 12, 0, 0) / 1000;
     expect(doneAtLabel(noon, 15 * 60)).toBe('Done at 12:15');
     expect(doneAtLabel(noon, 13 * 3600)).toBe('Done at 01:00');
+  });
+});
+
+describe('effectiveSource', () => {
+  it('keeps an allowed source', () => {
+    expect(effectiveSource(1, [1], undefined)).toBe(1);
+    expect(effectiveSource(2, [1, 2], undefined)).toBe(2);
+  });
+
+  it('keeps a source that is not allowed only while the bypass is armed for it', () => {
+    expect(effectiveSource(2, [1], 2)).toBe(2);
+  });
+
+  it('falls back to an allowed source when the bypass is cancelled or has run out', () => {
+    expect(effectiveSource(2, [1], undefined)).toBe(1);
+    expect(effectiveSource(1, [2], undefined)).toBe(2);
+  });
+
+  it('falls back when the bypass is armed for the other source', () => {
+    expect(effectiveSource(2, [1], 1)).toBe(1);
   });
 });

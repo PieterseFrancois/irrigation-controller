@@ -61,6 +61,20 @@ export function valvesWith(sourceId: SourceId, running: RunningItem[], sources: 
 }
 
 /**
+ * The source the start form should use now. A source the zone may not use is only allowed while
+ * the bypass is armed for it. If the bypass is cancelled or runs out, the choice falls back to an
+ * allowed source, so the form can never offer a start that the controller would reject.
+ */
+export function effectiveSource(
+  chosen: SourceId,
+  allowed: SourceId[],
+  armedFor: SourceId | undefined,
+): SourceId {
+  if (allowed.includes(chosen) || armedFor === chosen) return chosen;
+  return allowed[0] ?? 1;
+}
+
+/**
  * Whether a start now would wait in the queue instead of running: the zones at once limit is
  * reached, the valve supply would be over its ceiling, the source's own limit is reached, or
  * another source is open and one source at a time is on without an override.

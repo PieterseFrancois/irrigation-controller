@@ -6,7 +6,13 @@ import { Button, DurationPicker, SourceSlider, type SourceChoice } from '@irriga
 import { controller } from '../lib/controller';
 import { store } from '../store';
 import { controllerFault, formatDuration } from './model';
-import { allowedSources, defaultStart, doneAtLabel, willQueue } from './startModel';
+import {
+  allowedSources,
+  defaultStart,
+  doneAtLabel,
+  effectiveSource,
+  willQueue,
+} from './startModel';
 
 function sourceDetail(open: boolean): string {
   return open ? 'Open, in use' : 'Valve closed';
@@ -36,11 +42,13 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
 
   const allowed = allowedSources(zone, dualSource);
   const armedFor: SourceId | undefined = bypass?.armed ? bypass.sourceId : undefined;
-  const bypassOn = armedFor === choice.sourceId && !allowed.includes(choice.sourceId);
+  // Cancelling the bypass, or letting it run out, takes a not allowed source away again.
+  const sourceId = effectiveSource(choice.sourceId, allowed, armedFor);
+  const bypassOn = armedFor === sourceId && !allowed.includes(sourceId);
   const locked = ([1, 2] as SourceId[]).filter((id) => !allowed.includes(id) && id !== armedFor);
-  const source = sources.find((s) => s.id === choice.sourceId);
+  const source = sources.find((s) => s.id === sourceId);
   const queued = willQueue(
-    choice.sourceId,
+    sourceId,
     store.running.data.value ?? [],
     settings,
     store.override.data.value?.active ?? false,
@@ -70,7 +78,7 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
     setBusy(true);
     setProblem(null);
     try {
-      await controller.startZone(zone.id, choice);
+      await controller.startZone(zone.id, { durationSec: choice.durationSec, sourceId });
       onClose();
     } catch (error) {
       report(error);
@@ -115,7 +123,7 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
           </h3>
           <SourceSlider
             choices={choices}
-            value={choice.sourceId}
+            value={sourceId}
             onChange={(id) => void chooseSource(id)}
             locked={locked}
             bypassed={bypassOn}
