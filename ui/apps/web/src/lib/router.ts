@@ -6,6 +6,8 @@ export enum Route {
   Schedules = 'Schedules',
   History = 'History',
   Settings = 'Settings',
+  /** Development only: every shared component in each state. */
+  Components = 'Components',
 }
 
 const paths: Record<Route, string> = {
@@ -13,6 +15,7 @@ const paths: Record<Route, string> = {
   [Route.Schedules]: '/schedules',
   [Route.History]: '/history',
   [Route.Settings]: '/settings',
+  [Route.Components]: '/components',
 };
 
 export function pathFor(route: Route): string {
