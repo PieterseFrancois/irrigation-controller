@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Clock, Minus, Plus } from 'lucide-preact';
-import { bigFigure, stepDuration } from './duration';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { bigFigure, chipColumns, stepDuration } from './duration';
 import { pressable } from './interactive';
 
 export type DurationPickerProps = {
@@ -29,6 +30,21 @@ export function DurationPicker({
   doneAt,
 }: DurationPickerProps) {
   const presets = presetsMin.filter((m) => m * 60 >= minSec && m * 60 <= maxSec);
+
+  // The quick choices share the width: one row if they fit, otherwise split evenly over two.
+  const group = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(presets.length);
+  useEffect(() => {
+    const el = group.current;
+    if (!el) return;
+    const measure = (): void => setColumns(chipColumns(presets.length, el.clientWidth));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [presets.length]);
+  const chipWidth = `calc((100% - ${(columns - 1) * 8}px) / ${columns})`;
   return (
     <div>
       <div class="flex items-center justify-between gap-3">
@@ -64,7 +80,12 @@ export function DurationPicker({
         </button>
       </div>
 
-      <div role="radiogroup" aria-label="Quick choices" class="mt-3 flex flex-wrap gap-2">
+      <div
+        ref={group}
+        role="radiogroup"
+        aria-label="Quick choices"
+        class="mt-3 flex flex-wrap justify-center gap-2"
+      >
         {presets.map((minutes) => {
           const selected = valueSec === minutes * 60;
           return (
@@ -73,7 +94,8 @@ export function DurationPicker({
               role="radio"
               aria-checked={selected}
               onClick={() => onChange(minutes * 60)}
-              class={`${pressable} min-h-touch min-w-touch rounded-md border px-3 text-label tabular ${
+              style={{ width: chipWidth }}
+              class={`${pressable} min-h-touch rounded-md border text-label tabular ${
                 selected
                   ? 'border-transparent bg-light-fill text-on-light'
                   : 'border-edge text-text hover:bg-glass'

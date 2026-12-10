@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { bigFigure, stepDuration } from './duration';
+import { bigFigure, chipColumns, stepDuration } from './duration';
 
 describe('stepDuration', () => {
   it('steps by one step', () => {
@@ -32,5 +32,30 @@ describe('bigFigure', () => {
     [605, '10:05'],
   ])('%d seconds reads %s', (sec, text) => {
     expect(bigFigure(sec)).toBe(text);
+  });
+});
+
+describe('chipColumns', () => {
+  it('puts everything on one row when it fits', () => {
+    expect(chipColumns(7, 400)).toBe(7); // 7 x 44 + 6 x 8 = 356
+    expect(chipColumns(7, 356)).toBe(7);
+  });
+
+  it('splits seven over two rows, four and three, when one row is too tight', () => {
+    expect(chipColumns(7, 355)).toBe(4);
+    expect(chipColumns(7, 288)).toBe(4); // a 320 px panel less its padding
+  });
+
+  it('uses three rows only when two will not fit', () => {
+    expect(chipColumns(7, 150)).toBe(3);
+  });
+
+  it('never goes below one column, and copes with no chips', () => {
+    expect(chipColumns(7, 10)).toBe(1);
+    expect(chipColumns(0, 300)).toBe(1);
+  });
+
+  it('splits an even count evenly', () => {
+    expect(chipColumns(6, 200)).toBe(3);
   });
 });

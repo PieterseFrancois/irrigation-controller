@@ -27,3 +27,17 @@ export function bigFigure(valueSec: number): string {
   const sec = valueSec % 60;
   return sec === 0 ? String(min) : `${min}:${String(sec).padStart(2, '0')}`;
 }
+
+/**
+ * How many quick choices to put on each row. All on one row when they fit, otherwise split as
+ * evenly as possible over as few rows as will fit, so a row never ends with a lone chip.
+ */
+export function chipColumns(count: number, widthPx: number, minChipPx = 44, gapPx = 8): number {
+  if (count <= 0) return 1;
+  const fits = (columns: number): boolean => columns * minChipPx + (columns - 1) * gapPx <= widthPx;
+  for (let rows = 1; rows <= count; rows++) {
+    const columns = Math.ceil(count / rows);
+    if (fits(columns)) return columns;
+  }
+  return 1;
+}
