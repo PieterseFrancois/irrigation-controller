@@ -478,6 +478,98 @@ describe('events', () => {
   });
 });
 
+describe('valve supply', () => {
+  const tight = (maxValvesEnergised: number) =>
+    new MockController({ now: () => now, limits: { maxValvesEnergised } });
+
+  it('queues a start that would put too many valves open, counting source valves', async () => {
+    const small = tight(3);
+    await small.startOverride(true);
+    await small.startZone(1, { durationSec: 600, sourceId: 1 }); // zone + source 1 valve = 2
+    // A zone on the other source would add a zone and a second source valve: 4 valves.
+    expect(await small.startZone(2, { durationSec: 600, sourceId: 2 })).toMatchObject({
+      outcome: 'Queued',
+    });
+    // On the same source it adds only the zone: 3 valves.
+    expect(await small.startZone(5, { durationSec: 600, sourceId: 1 })).toEqual({
+      outcome: 'Started',
+    });
+  });
+
+  it('refuses a zones at once setting the supply cannot hold', async () => {
+    const small = tight(3); // one source valve leaves room for two zones
+    await expect(small.updateSettings({ maxZonesAtOnce: 3 })).rejects.toMatchObject({
+      status: 422,
+      code: ErrorCode.InvalidValue,
+      field: 'maxZonesAtOnce',
+    });
+    await expect(small.updateSettings({ maxZonesAtOnce: 2 })).resolves.toMatchObject({
+      maxZonesAtOnce: 2,
+    });
+  });
+
+  it('refuses a start that could never run, where the supply cannot hold a zone and its source valve', async () => {
+    await expect(tight(1).startZone(1, { durationSec: 60, sourceId: 1 })).rejects.toMatchObject({
+      status: 422,
+      code: ErrorCode.TooManyValves,
+    });
+  });
+
+  it('queues a start when the source has its own limit and it is reached, until the limit is removed', async () => {
+    await mock.updateSource(1, { maxZonesAtOnce: 1 });
+    await mock.startZone(1, { durationSec: 600, sourceId: 1 });
+    expect(await mock.startZone(2, { durationSec: 600, sourceId: 1 })).toMatchObject({
+      outcome: 'Queued',
+    });
+    await mock.updateSource(1, { maxZonesAtOnce: null });
+    expect((await mock.source(1)).maxZonesAtOnce).toBeUndefined();
+    expect(await mock.startZone(5, { durationSec: 600, sourceId: 1 })).toEqual({
+      outcome: 'Started',
+    });
+  });
+
+  it('rejects a per-source limit that is not a whole number of at least 1', async () => {
+    await expect(mock.updateSource(1, { maxZonesAtOnce: 0 })).rejects.toMatchObject({
+      field: 'maxZonesAtOnce',
+    });
+  });
+});
+
+describe('controller faults', () => {
+  const fault = (code: string) => ({
+    id: code,
+    kind: AlertKind.Error,
+    code,
+    message: 'Outputs 3 to 10 are not responding.',
+    since: START,
+    dismissible: false,
+  });
+
+  it('blocks every start while an output fault is active', async () => {
+    mock.raiseAlert(fault('OutputFault'));
+    await expect(mock.startZone(1, { durationSec: 60, sourceId: 1 })).rejects.toMatchObject({
+      status: 503,
+      code: ErrorCode.OutputFault,
+    });
+    mock.clearAlert('OutputFault');
+    await expect(mock.startZone(1, { durationSec: 60, sourceId: 1 })).resolves.toBeDefined();
+  });
+
+  it('keeps blocking a latched fault until a person clears it', async () => {
+    mock.raiseAlert(fault('OutputFaultLatched'));
+    await expect(mock.startZone(1, { durationSec: 60, sourceId: 1 })).rejects.toMatchObject({
+      code: ErrorCode.OutputFault,
+    });
+    await mock.clearFault();
+    expect(await mock.alerts()).toEqual([]);
+    await expect(mock.startZone(1, { durationSec: 60, sourceId: 1 })).resolves.toBeDefined();
+  });
+
+  it('says so when there is no latched fault to clear', async () => {
+    await expect(mock.clearFault()).rejects.toMatchObject({ status: 409 });
+  });
+});
+
 describe('last starts', () => {
   it('lists what each zone that has run was last started with', async () => {
     const entries = await mock.lastStarts();

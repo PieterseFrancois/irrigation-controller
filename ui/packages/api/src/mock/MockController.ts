@@ -152,7 +152,13 @@ export class MockController implements ControllerAdapter {
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
     this.latencyMs = options.latencyMs ?? 0;
     this.bypassTimeoutSec = options.bypassTimeoutSec ?? 60;
-    this.lim = { maxRunSec: 3600, outputCount: 17, nameMaxLength: 24, ...options.limits };
+    this.lim = {
+      maxRunSec: 3600,
+      outputCount: 17,
+      nameMaxLength: 24,
+      maxValvesEnergised: 6,
+      ...options.limits,
+    };
     this.bootedAt = this.now();
     if (options.seed ?? true) this.seed();
   }
@@ -188,6 +194,15 @@ export class MockController implements ControllerAdapter {
     this.alertList = [...this.alertList.filter((x) => x.id !== alert.id), alert];
     this.emit({ type: 'alert', raised: alert });
   }
+
+  clearFault = () =>
+    this.respond((): void => {
+      const latched = this.alertList.filter((a) => a.code === ErrorCode.OutputFaultLatched);
+      if (latched.length === 0) {
+        fail(409, ErrorCode.InvalidValue, 'There is no latched fault to clear.');
+      }
+      for (const alert of latched) this.clearAlert(alert.id);
+    });
 
   clearAlert(id: string): void {
     this.alertList = this.alertList.filter((x) => x.id !== id);
@@ -333,6 +348,16 @@ export class MockController implements ControllerAdapter {
       if (patch.icon !== undefined) source.icon = patch.icon;
       if (patch.colour !== undefined) source.colour = patch.colour;
       if (patch.flowMeter !== undefined) source.flowMeter = patch.flowMeter;
+      if (patch.maxZonesAtOnce !== undefined) {
+        const limit = patch.maxZonesAtOnce;
+        if (limit !== null && (!Number.isInteger(limit) || limit < 1)) {
+          fail(400, ErrorCode.InvalidValue, 'Zones at once must be a whole number of at least 1.', {
+            field: 'maxZonesAtOnce',
+          });
+        }
+        if (limit === null) delete source.maxZonesAtOnce;
+        else source.maxZonesAtOnce = limit;
+      }
       source.rev += 1;
       this.emit({ type: 'config', resource: 'Sources', rev: source.rev });
       return source;
@@ -352,6 +377,16 @@ export class MockController implements ControllerAdapter {
         fail(400, ErrorCode.InvalidValue, 'Zones at once is out of range.', {
           field: 'maxZonesAtOnce',
         });
+      }
+      // The most zones at once the supply can hold open, with one source valve open as well.
+      const supplyLimit = this.lim.maxValvesEnergised - 1;
+      if (next.maxZonesAtOnce > supplyLimit) {
+        fail(
+          422,
+          ErrorCode.InvalidValue,
+          `The valve supply allows at most ${supplyLimit} zones at once.`,
+          { field: 'maxZonesAtOnce', params: { max: supplyLimit } },
+        );
       }
       if (this.cfg.dualSource && !next.dualSource) {
         if (this.runningList.some((r) => r.sourceId === 2)) {
@@ -447,6 +482,24 @@ export class MockController implements ControllerAdapter {
           ErrorCode.DurationTooLong,
           `The longest run is ${this.lim.maxRunSec / 60} minutes.`,
           { params: { maxSec: this.lim.maxRunSec }, field: 'durationSec' },
+        );
+      }
+      if (
+        this.alertList.some(
+          (a) => a.code === ErrorCode.OutputFault || a.code === ErrorCode.OutputFaultLatched,
+        )
+      ) {
+        fail(
+          503,
+          ErrorCode.OutputFault,
+          'The controller cannot confirm its outputs, so it will not start a zone.',
+        );
+      }
+      if (this.lim.maxValvesEnergised < this.valvesWith(sourceId, [])) {
+        fail(
+          422,
+          ErrorCode.TooManyValves,
+          'The valve supply cannot hold this zone and its source valve open.',
         );
       }
       if (this.isBusy(zoneId)) {
@@ -566,10 +619,14 @@ export class MockController implements ControllerAdapter {
     this.respond((): RunsPage => {
       const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
       const latest = this.runList.reduce((max, r) => Math.max(max, r.id), 0);
+      // Problems: everything that did not go to plan (spec section 8).
       const isProblem = (r: Run): boolean =>
         r.result === RunResult.Rejected ||
         r.result === RunResult.Interrupted ||
-        r.result === RunResult.NoFlow;
+        r.result === RunResult.Skipped ||
+        r.result === RunResult.NoFlow ||
+        r.result === RunResult.HighFlow ||
+        r.result === RunResult.NoPressure;
       let matches = this.runList.filter(
         (r) =>
           (query.zoneId === undefined || r.zoneId === query.zoneId) &&
@@ -734,8 +791,29 @@ export class MockController implements ControllerAdapter {
       : SourceState.Closed;
   }
 
+  /**
+   * How many valves would be open if one more zone started on this source: the running zones, this
+   * zone, and one valve for each automatic source that has a zone running (this one included).
+   */
+  private valvesWith(sourceId: SourceId, running: RunningRec[] = this.runningList): number {
+    const open = new Set(running.map((r) => r.sourceId));
+    open.add(sourceId);
+    const sourceValves = [...open].filter(
+      (id) => this.sourceList.find((s) => s.id === id)?.switching === SourceSwitching.Automatic,
+    ).length;
+    return running.length + 1 + sourceValves;
+  }
+
   private canStartNow(sourceId: SourceId): boolean {
     if (this.runningList.length >= this.cfg.maxZonesAtOnce) return false;
+    if (this.valvesWith(sourceId) > this.lim.maxValvesEnergised) return false;
+    const limit = this.sourceList.find((s) => s.id === sourceId)?.maxZonesAtOnce;
+    if (
+      limit !== undefined &&
+      this.runningList.filter((r) => r.sourceId === sourceId).length >= limit
+    ) {
+      return false;
+    }
     if (this.overrideState.active || !this.cfg.oneSourceAtATime) return true;
     return this.runningList.every((r) => r.sourceId === sourceId);
   }
