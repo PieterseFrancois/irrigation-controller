@@ -1,18 +1,92 @@
 // SPDX-License-Identifier: MIT
-import { usingMock } from '../lib/controller';
+import { useState } from 'preact/hooks';
+import { AlertKind } from '@irrigation/api';
+import { devMock, usingMock } from '../lib/controller';
+
+const buttonClass = 'cursor-pointer rounded-sm border border-edge px-2 py-1 hover:bg-glass';
+
+type FaultStep = 'None' | 'Fault' | 'Latched';
 
 /**
- * Development only. Says which controller the app is using, so a mock is never mistaken for the device.
- * It is removed from production builds because import.meta.env.DEV is false there.
+ * Development only. Says which controller the app is using, so a mock is never mistaken for the
+ * device. It sits at the bottom left, out of the way of the banners. With the mock it also has buttons to make things happen that are otherwise hard to see:
+ * the controller going quiet, the override, and a controller fault. Removed from production builds
+ * because import.meta.env.DEV is false there.
  */
 export function DevBadge() {
+  const [open, setOpen] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const [override, setOverride] = useState(false);
+  const [fault, setFault] = useState<FaultStep>('None');
   if (!import.meta.env.DEV) return null;
+
+  const raise = (id: string, code: string, message: string): void =>
+    devMock?.raiseAlert({
+      id,
+      kind: AlertKind.Error,
+      code,
+      message,
+      since: Math.floor(Date.now() / 1000),
+      dismissible: false,
+    });
+
+  /** None, then a fault that clears itself, then one that latches until cleared, then none again. */
+  function stepFault(): void {
+    if (fault === 'None') {
+      raise('dev-fault', 'OutputFault', 'Outputs 3 to 10 are not responding.');
+      setFault('Fault');
+    } else if (fault === 'Fault') {
+      devMock?.clearAlert('dev-fault');
+      raise(
+        'dev-fault-latched',
+        'OutputFaultLatched',
+        'An output fault keeps coming back, so the controller has stopped. Close the tap or the master switch.',
+      );
+      setFault('Latched');
+    } else {
+      devMock?.clearAlert('dev-fault-latched');
+      setFault('None');
+    }
+  }
+
   return (
-    <div
-      class="pointer-events-none fixed top-2 right-2 z-50 rounded-sm border border-edge bg-inset px-2 py-1 text-caption text-text"
-      role="status"
-    >
-      Dev: {usingMock ? 'mock controller' : 'real device'}
+    <div class="fixed bottom-[84px] left-2 z-50 flex flex-col items-start gap-1 rounded-sm border border-edge bg-green-shadow px-2 py-1 text-caption text-text">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        class="cursor-pointer"
+      >
+        Dev: {usingMock ? 'mock controller' : 'real device'} {open ? '(hide)' : '(tools)'}
+      </button>
+      {devMock && open ? (
+        <div class="flex flex-wrap gap-1">
+          <button
+            type="button"
+            class={buttonClass}
+            onClick={() => {
+              if (quiet) devMock?.start();
+              else devMock?.stop();
+              setQuiet(!quiet);
+            }}
+          >
+            {quiet ? 'Reconnect' : 'Go quiet'}
+          </button>
+          <button
+            type="button"
+            class={buttonClass}
+            onClick={() => {
+              void (override ? devMock?.clearOverride() : devMock?.startOverride(true));
+              setOverride(!override);
+            }}
+          >
+            {override ? 'Clear override' : 'Override'}
+          </button>
+          <button type="button" class={buttonClass} onClick={stepFault}>
+            {fault === 'None' ? 'Fault' : fault === 'Fault' ? 'Latch fault' : 'Remove fault'}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

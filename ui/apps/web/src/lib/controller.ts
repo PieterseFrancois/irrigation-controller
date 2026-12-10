@@ -12,11 +12,15 @@ async function seedDemo(mock: MockController): Promise<void> {
   await mock.startZone(5, { durationSec: minutes(10), sourceId: 1 }); // waits: the other source is open
 }
 
+/** The mock itself, in `pnpm dev` only, so the dev tools can poke it. Never set in a real build. */
+export let devMock: MockController | undefined;
+
 function createController(): ControllerAdapter {
   if (!usingMock) return new DeviceAdapter();
   const mock = new MockController({ latencyMs: 150 });
   mock.start();
   void seedDemo(mock);
+  devMock = mock;
   return mock;
 }
 
