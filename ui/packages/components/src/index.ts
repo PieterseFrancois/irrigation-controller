@@ -10,3 +10,4 @@ export * from './ZoneRow';
 export * from './Dialog';
 export * from './Sheet';
 export * from './DurationPicker';
+export * from './SourceIcon';

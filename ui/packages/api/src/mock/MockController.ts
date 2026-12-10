@@ -974,7 +974,7 @@ export class MockController implements ControllerAdapter {
       {
         id: 2,
         name: 'Recycled',
-        icon: 'Recycle',
+        icon: 'CloudRain',
         colour: '#d4f26b',
         switching: SourceSwitching.Automatic,
         output: 2,
