@@ -12,3 +12,4 @@ export * from './Sheet';
 export * from './DurationPicker';
 export * from './SourceSlider';
 export * from './SourceIcon';
+export * from './Notice';
