@@ -3,16 +3,17 @@ import { Square } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import type { Zone } from '@irrigation/api';
 import { Button, ButtonVariant } from '@irrigation/components';
-import { controller } from '../lib/controller';
 import { useIsTablet } from '../lib/media';
 import { PageHeader } from '../layout/PageHeader';
 import { StatusPanel } from '../dashboard/StatusPanel';
 import { DashboardNotices } from '../dashboard/DashboardNotices';
+import { StopAllDialog } from '../dashboard/StopAllDialog';
 import { ZonePanel, ZoneSheet } from '../dashboard/ZoneDetail';
 import { ZonesCard } from '../dashboard/ZonesCard';
 
 export function Dashboard() {
   const [selected, setSelected] = useState<Zone | null>(null);
+  const [confirmingStopAll, setConfirmingStopAll] = useState(false);
   const tablet = useIsTablet();
   return (
     <>
@@ -22,12 +23,13 @@ export function Dashboard() {
           <Button
             variant={ButtonVariant.Stop}
             icon={Square}
-            onClick={() => void controller.stopAll().catch(console.error)}
+            onClick={() => setConfirmingStopAll(true)}
           >
             Stop all
           </Button>
         }
       />
+      <StopAllDialog open={confirmingStopAll} onClose={() => setConfirmingStopAll(false)} />
       <DashboardNotices />
       <div class="flex flex-col gap-3 md:landscape:grid md:landscape:grid-cols-[1fr_384px] md:landscape:items-start">
         <ZonesCard onSelect={setSelected} selectedZoneId={selected?.id} />
