@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+export * from './Banner';
 export * from './Button';
 export * from './SegmentedSwitch';
 export * from './SourceChip';
