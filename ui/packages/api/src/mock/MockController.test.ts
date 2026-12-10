@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockController } from './MockController';
 import type { ControllerEvent } from '../adapter';
 import {
@@ -619,6 +619,46 @@ describe('alerts', () => {
     mock.clearAlert('fault-9');
     expect(await mock.alerts()).toEqual([]);
     expect(seen.filter((e) => e.type === 'alert')).toHaveLength(3);
+  });
+});
+
+describe('reachability', () => {
+  it('sends nothing and fails every call while unreachable, then says hello on reconnecting', async () => {
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+    seen.length = 0;
+
+    mock.setReachable(false);
+    await expect(mock.zones()).rejects.toBeInstanceOf(TypeError);
+    mock.raiseAlert({
+      id: 'a',
+      kind: AlertKind.Info,
+      code: 'X',
+      message: 'm',
+      since: START,
+      dismissible: true,
+    });
+    advance(10);
+    expect(seen).toEqual([]);
+
+    mock.setReachable(true);
+    expect(seen).toEqual([{ type: 'hello', now: now }]);
+    await expect(mock.zones()).resolves.toHaveLength(8);
+  });
+
+  it('stops the heartbeat timer while unreachable and restarts it afterwards', () => {
+    vi.useFakeTimers();
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+    mock.start();
+    mock.setReachable(false);
+    vi.advanceTimersByTime(30_000);
+    expect(seen.filter((e) => e.type === 'heartbeat')).toEqual([]);
+    mock.setReachable(true);
+    vi.advanceTimersByTime(5_000);
+    expect(seen.filter((e) => e.type === 'heartbeat')).toHaveLength(1);
+    mock.stop();
+    vi.useRealTimers();
   });
 });
 

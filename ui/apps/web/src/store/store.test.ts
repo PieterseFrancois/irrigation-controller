@@ -205,6 +205,24 @@ describe('connection', () => {
     expect(store.online.value).toBe(true);
   });
 
+  it('goes offline 15 seconds after the mock controller stops sending heartbeats', () => {
+    vi.useFakeTimers();
+    const store = connect();
+    mock.start(); // the real timer that sends a heartbeat every 5 seconds
+    vi.advanceTimersByTime(20_000);
+    expect(store.connection.value).toBe(Connection.Online);
+
+    mock.stop();
+    vi.advanceTimersByTime(14_000);
+    expect(store.connection.value).toBe(Connection.Online);
+    vi.advanceTimersByTime(2_000);
+    expect(store.connection.value).toBe(Connection.Offline);
+
+    mock.start();
+    vi.advanceTimersByTime(5_000);
+    expect(store.connection.value).toBe(Connection.Online);
+  });
+
   it('goes offline when the stream never starts', () => {
     vi.useFakeTimers();
     manualStream();

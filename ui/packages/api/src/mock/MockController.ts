@@ -147,6 +147,8 @@ export class MockController implements ControllerAdapter {
   private handlers = new Set<EventHandler>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private ticks = 0;
+  private reachable = true;
+  private timerWasRunning = false;
 
   constructor(options: MockOptions = {}) {
     this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
@@ -171,6 +173,23 @@ export class MockController implements ControllerAdapter {
   stop(): void {
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  /**
+   * A development and test helper, not part of the adapter interface. While unreachable the mock
+   * sends no events and no heartbeats, and every call fails the way a dropped connection does, so
+   * the app can be seen going offline. Becoming reachable again says hello, as a reconnection does.
+   */
+  setReachable(value: boolean): void {
+    if (value === this.reachable) return;
+    this.reachable = value;
+    if (!value) {
+      this.timerWasRunning = this.timer !== undefined;
+      this.stop();
+      return;
+    }
+    if (this.timerWasRunning) this.start();
+    this.emit({ type: 'hello', now: this.now() });
   }
 
   /** One second of controller time. Public so tests can drive it with a fake clock. */
@@ -685,6 +704,10 @@ export class MockController implements ControllerAdapter {
   /** Apply the simulated delay and return a copy, as if the data had crossed the network as JSON. */
   private respond<T>(work: () => T): Promise<T> {
     return new Promise((resolve, reject) => {
+      if (!this.reachable) {
+        reject(new TypeError('Failed to fetch'));
+        return;
+      }
       const run = (): void => {
         try {
           resolve(structuredClone(work()));
@@ -698,6 +721,7 @@ export class MockController implements ControllerAdapter {
   }
 
   private emit(event: ControllerEvent): void {
+    if (!this.reachable) return;
     for (const handler of this.handlers) handler(structuredClone(event));
   }
 
