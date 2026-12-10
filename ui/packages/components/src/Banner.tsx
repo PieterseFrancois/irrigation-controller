@@ -25,23 +25,24 @@ export function Banner({ kind, message, action }: BannerProps) {
   return (
     <div
       role={offline ? 'alert' : 'status'}
-      class={`flex w-full items-center gap-3 px-4 py-2 md:px-6 ${
-        offline ? 'bg-error text-on-error' : 'bg-warning text-on-warning'
-      }`}
+      class={`w-full py-2 ${offline ? 'bg-error text-on-error' : 'bg-warning text-on-warning'}`}
     >
-      <TriangleAlert size={20} aria-hidden class="shrink-0" />
-      <p class="flex-1 text-label">{message}</p>
-      {action ? (
-        <button
-          type="button"
-          onClick={action.onClick}
-          class={`${pressable} min-h-touch min-w-touch rounded-pill border-[1.5px] border-current px-4 text-label ${
-            offline ? 'hover:bg-on-error/15' : 'hover:bg-on-warning/15'
-          }`}
-        >
-          {action.label}
-        </button>
-      ) : null}
+      {/* The colour runs edge to edge. The words and the button line up with the page below. */}
+      <div class="mx-auto flex w-full max-w-[1100px] items-center gap-3 px-4 md:px-6">
+        <TriangleAlert size={20} aria-hidden class="shrink-0" />
+        <p class="flex-1 text-label">{message}</p>
+        {action ? (
+          <button
+            type="button"
+            onClick={action.onClick}
+            class={`${pressable} min-h-touch min-w-touch rounded-pill border-[1.5px] border-current px-4 text-label ${
+              offline ? 'hover:bg-on-error/15' : 'hover:bg-on-warning/15'
+            }`}
+          >
+            {action.label}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
