@@ -9,6 +9,8 @@ import {
   Dialog,
   DurationPicker,
   HoldButton,
+  Notice,
+  NoticeTone,
   RangeButton,
   SegmentedSwitch,
   Sheet,
@@ -296,6 +298,19 @@ export function Gallery() {
           A Mains only zone. The thumb cannot be dragged into the striped area. Press and hold the
           stripes for 3 seconds to allow Recycled once. Going back to Mains is free.
         </p>
+      </Section>
+
+      <Section title="Notice">
+        <Notice tone={NoticeTone.Warning} action={{ label: 'Cancel', onClick: () => {} }}>
+          Recycled water is allowed on any zone for the next start only. Disarms in 42 s.
+        </Notice>
+        <Notice tone={NoticeTone.Error}>
+          Start rejected. Recycled water is not allowed on zone 4.
+        </Notice>
+        <Notice tone={NoticeTone.Error} action={{ label: 'Clear fault', onClick: () => {} }}>
+          An output fault keeps coming back, so the controller has stopped.
+        </Notice>
+        <Notice tone={NoticeTone.Info}>The next schedule starts in 15 minutes.</Notice>
       </Section>
 
       <Section title="Banner">
