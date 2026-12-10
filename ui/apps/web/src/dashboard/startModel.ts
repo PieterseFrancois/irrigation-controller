@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+import {
+  AllowedWater,
+  type Limits,
+  type RunningItem,
+  type Settings,
+  type SourceId,
+  type Zone,
+} from '@irrigation/api';
+import type { LastStart } from '../store/lastStarts';
+
+/** Used when a zone has never run. */
+export const DEFAULT_START_SEC = 600;
+
+export type StartChoice = { durationSec: number; sourceId: SourceId };
+
+/** The sources a zone may use without the bypass. */
+export function allowedSources(zone: Zone, dualSource: boolean): SourceId[] {
+  if (!dualSource) return [1];
+  switch (zone.allowedWater) {
+    case AllowedWater.FirstSourceOnly:
+      return [1];
+    case AllowedWater.SecondSourceOnly:
+      return [2];
+    case AllowedWater.Either:
+      return [1, 2];
+  }
+}
+
+/**
+ * What the start sheet opens with: what the zone last ran with, or 10 minutes on its first allowed
+ * source. The time is kept within the limit, and the source within what the zone may use.
+ */
+export function defaultStart(
+  zone: Zone,
+  dualSource: boolean,
+  limits: Limits,
+  lastStart?: LastStart,
+): StartChoice {
+  const allowed = allowedSources(zone, dualSource);
+  const wanted = lastStart?.durationSec ?? DEFAULT_START_SEC;
+  const durationSec = Math.min(Math.max(wanted, 60), limits.maxRunSec);
+  const sourceId =
+    lastStart && allowed.includes(lastStart.sourceId) ? lastStart.sourceId : (allowed[0] ?? 1);
+  return { durationSec, sourceId };
+}
+
+/**
+ * Whether a start now would wait in the queue instead of running: the zones at once limit is
+ * reached, or another source is open and one source at a time is on without an override.
+ */
+export function willQueue(
+  sourceId: SourceId,
+  running: RunningItem[],
+  settings: Pick<Settings, 'maxZonesAtOnce' | 'oneSourceAtATime'>,
+  overrideActive: boolean,
+): boolean {
+  if (running.length >= settings.maxZonesAtOnce) return true;
+  if (overrideActive || !settings.oneSourceAtATime) return false;
+  return running.some((r) => r.sourceId !== sourceId);
+}
+
+/** "Done at 18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
+export function doneAtLabel(nowSec: number, durationSec: number): string {
+  const date = new Date((nowSec + durationSec) * 1000);
+  const hh = String(date.getUTCHours()).padStart(2, '0');
+  const mm = String(date.getUTCMinutes()).padStart(2, '0');
+  return `Done at ${hh}:${mm}`;
+}
