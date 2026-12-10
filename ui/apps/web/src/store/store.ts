@@ -60,9 +60,9 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   const alerts = createResource<Alert[]>(() => controller.alerts());
   const sourceStatus = createResource<SourceStatus[]>(() => controller.sourceStatus());
   const nextSchedule = createResource<Schedule | null>(() => controller.nextSchedule());
-  /** What each zone was last started with, from recent runs. A zone that never ran has none. */
+  /** What each zone was last started with. A zone that never ran has none. */
   const lastStarts = createResource<Map<number, LastStart>>(async () =>
-    lastStartsFrom((await controller.runs({ limit: 200 })).runs),
+    lastStartsFrom(await controller.lastStarts()),
   );
 
   const everything = [

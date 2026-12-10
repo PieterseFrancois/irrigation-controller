@@ -230,6 +230,14 @@ export type ClockInfo = { now: number; clockValid: boolean; uptimeSec: number };
 
 export type StartOutcome = { outcome: 'Started' } | { outcome: 'Queued'; queueId: number };
 
+/**
+ * What a zone was last started with: the time asked for and the water it used. A zone that has
+ * never run, or only ever been rejected or skipped, has no entry. The controller keeps these in
+ * RAM, updates them as runs finish and rebuilds them from the run log at boot, so nothing extra
+ * is written to flash.
+ */
+export type ZoneLastStart = { zoneId: number; durationSec: number; sourceId: SourceId };
+
 export type RunsPage = { runs: Run[]; next: number | null; latest: number };
 
 export type RunsQuery = {

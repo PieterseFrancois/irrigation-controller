@@ -38,6 +38,7 @@ import {
   type SourceStatus,
   type StartOutcome,
   type Zone,
+  type ZoneLastStart,
 } from '../types';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -150,6 +151,7 @@ export class DeviceAdapter implements ControllerAdapter {
     const qs = params.toString();
     return this.get<RunsPage>(qs ? `/runs?${qs}` : '/runs');
   };
+  lastStarts = () => this.get<ZoneLastStart[]>('/zones/last-starts');
   run = (id: number) => this.get<Run>(`/runs/${id}`);
 
   // ---- Live stream ----

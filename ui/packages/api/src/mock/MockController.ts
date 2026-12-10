@@ -49,6 +49,7 @@ import {
   type SourceStatus,
   type StartOutcome,
   type Zone,
+  type ZoneLastStart,
 } from '../types';
 
 export type MockOptions = {
@@ -587,6 +588,22 @@ export class MockController implements ControllerAdapter {
       const last = page[page.length - 1];
       const more = matches.length > page.length;
       return { runs: page, next: more && last ? last.id : null, latest };
+    });
+
+  lastStarts = () =>
+    this.respond((): ZoneLastStart[] => {
+      const latest = new Map<number, ZoneLastStart>();
+      // Newest first. A rejected start never ran and a skipped step never started.
+      for (const run of [...this.runList].sort((a, b) => b.id - a.id)) {
+        if (run.result === RunResult.Rejected || run.result === RunResult.Skipped) continue;
+        if (latest.has(run.zoneId) || !this.zoneList.some((z) => z.id === run.zoneId)) continue;
+        latest.set(run.zoneId, {
+          zoneId: run.zoneId,
+          durationSec: run.plannedSec,
+          sourceId: run.sourceId,
+        });
+      }
+      return [...latest.values()];
     });
 
   run = (id: number) =>

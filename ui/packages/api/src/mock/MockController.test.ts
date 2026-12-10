@@ -478,6 +478,34 @@ describe('events', () => {
   });
 });
 
+describe('last starts', () => {
+  it('lists what each zone that has run was last started with', async () => {
+    const entries = await mock.lastStarts();
+    expect(entries.find((e) => e.zoneId === 1)).toEqual({
+      zoneId: 1,
+      durationSec: 900,
+      sourceId: 2,
+    });
+    expect(entries.some((e) => e.zoneId === 8)).toBe(false);
+  });
+
+  it('uses the time asked for, and the newest run', async () => {
+    await mock.startZone(1, { durationSec: 600, sourceId: 1 });
+    advance(100);
+    await mock.stopZone(1);
+    expect((await mock.lastStarts()).find((e) => e.zoneId === 1)).toEqual({
+      zoneId: 1,
+      durationSec: 600,
+      sourceId: 1,
+    });
+  });
+
+  it('leaves out a removed zone', async () => {
+    await mock.deleteZone(1);
+    expect((await mock.lastStarts()).some((e) => e.zoneId === 1)).toBe(false);
+  });
+});
+
 describe('alerts', () => {
   const fault = {
     id: 'fault-9',

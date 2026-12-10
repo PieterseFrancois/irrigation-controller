@@ -25,6 +25,7 @@ import type {
   SourceSwitching,
   StartOutcome,
   Zone,
+  ZoneLastStart,
 } from './types';
 import type { SourceState } from './types';
 
@@ -132,6 +133,8 @@ export interface ControllerAdapter {
   clearOverride(): Promise<void>;
 
   // History
+  /** One small entry per zone that has run, for captions and the start sheet's defaults. */
+  lastStarts(): Promise<ZoneLastStart[]>;
   runs(query?: RunsQuery): Promise<RunsPage>;
   run(id: number): Promise<Run>;
 
