@@ -100,10 +100,15 @@ export function willQueue(
   return running.some((r) => r.sourceId !== sourceId);
 }
 
-/** "Done at 18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
-export function doneAtLabel(nowSec: number, durationSec: number): string {
-  const date = new Date((nowSec + durationSec) * 1000);
+/** A time of day as "18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
+export function clockTime(sec: number): string {
+  const date = new Date(sec * 1000);
   const hh = String(date.getUTCHours()).padStart(2, '0');
   const mm = String(date.getUTCMinutes()).padStart(2, '0');
-  return `Done at ${hh}:${mm}`;
+  return `${hh}:${mm}`;
+}
+
+/** "Done at 18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
+export function doneAtLabel(nowSec: number, durationSec: number): string {
+  return `Done at ${clockTime(nowSec + durationSec)}`;
 }

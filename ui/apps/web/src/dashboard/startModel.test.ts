@@ -10,6 +10,7 @@ import {
 import {
   DEFAULT_START_SEC,
   allowedSources,
+  clockTime,
   defaultStart,
   doneAtLabel,
   effectiveSource,
@@ -147,6 +148,13 @@ describe('doneAtLabel', () => {
     const noon = Date.UTC(2027, 0, 15, 12, 0, 0) / 1000;
     expect(doneAtLabel(noon, 15 * 60)).toBe('Done at 12:15');
     expect(doneAtLabel(noon, 13 * 3600)).toBe('Done at 01:00');
+  });
+});
+
+describe('clockTime', () => {
+  it('writes the time of day with two digits each', () => {
+    expect(clockTime(Date.UTC(2027, 0, 15, 6, 5, 0) / 1000)).toBe('06:05');
+    expect(clockTime(Date.UTC(2027, 0, 15, 23, 59, 59) / 1000)).toBe('23:59');
   });
 });
 
