@@ -50,13 +50,14 @@ function pointer(type: string, y: number, x = 10): PointerEvent {
 const items = () => [...host.querySelectorAll<HTMLElement>('li')];
 const names = () => items().map((li) => li.textContent);
 
-function setup(onReorder = vi.fn()) {
+function setup(onReorder = vi.fn(), disabled = false) {
   render(
     <ReorderList
       label="Queue"
       items={rows}
       itemKey={(r) => r.id}
       onReorder={onReorder}
+      disabled={disabled}
       renderItem={(r) => (
         <span>
           {r.name}
@@ -150,6 +151,18 @@ describe('ReorderList', () => {
       new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
     );
     expect(onReorder).toHaveBeenCalledTimes(1); // the last row cannot go lower
+  });
+
+  it('does nothing at all while disabled, by touch or by keyboard', () => {
+    const onReorder = setup(vi.fn(), true);
+    items()[0]!.dispatchEvent(pointer('pointerdown', 25));
+    vi.advanceTimersByTime(1000);
+    items()[0]!.dispatchEvent(pointer('pointermove', 400));
+    items()[0]!.dispatchEvent(pointer('pointerup', 400));
+    items()[1]!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    expect(onReorder).not.toHaveBeenCalled();
   });
 
   it('ignores the arrow keys without Alt, so ordinary navigation is not hijacked', () => {

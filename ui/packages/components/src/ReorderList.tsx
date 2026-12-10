@@ -14,6 +14,8 @@ export type ReorderListProps<T> = {
   renderItem: (item: T, state: { index: number; dragging: boolean }) => ComponentChildren;
   /** Names the list for screen readers. */
   label: string;
+  /** Turns reordering off, for example while the controller cannot be reached. */
+  disabled?: boolean;
   /** How long a row is held before it can be dragged. Default 350 ms. */
   holdMs?: number;
 };
@@ -40,6 +42,7 @@ export function ReorderList<T>({
   onReorder,
   renderItem,
   label,
+  disabled = false,
   holdMs = 350,
 }: ReorderListProps<T>) {
   const list = useRef<HTMLOListElement>(null);
@@ -127,7 +130,7 @@ export function ReorderList<T>({
   }
 
   function onPointerDown(e: PointerEvent, key: Key, index: number): void {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if ((e.target as HTMLElement).closest('button, a, input, select, textarea')) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const timer = setTimeout(() => {
@@ -166,7 +169,7 @@ export function ReorderList<T>({
       reset();
       return;
     }
-    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    if (disabled || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
     const to = index + (e.key === 'ArrowUp' ? -1 : 1);
     if (to < 0 || to >= orderedKeys.length) return;
@@ -203,7 +206,7 @@ export function ReorderList<T>({
             onPointerCancel={reset}
             onContextMenu={(e) => e.preventDefault()}
             onKeyDown={(e) => onKeyDown(e, index)}
-            class={`relative cursor-grab touch-pan-y select-none ${
+            class={`relative touch-pan-y select-none ${disabled ? '' : 'cursor-grab'} ${
               dragging
                 ? 'z-10 rounded-md bg-green-shadow shadow-dialog ring-2 ring-light-fill'
                 : dragKey !== null
