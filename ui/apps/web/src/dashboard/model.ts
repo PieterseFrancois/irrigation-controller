@@ -154,3 +154,14 @@ export function durationFigure(totalSec: number): { value: string; unit: string 
     unit: 'min',
   };
 }
+
+const zones = (n: number): string => `${n} ${n === 1 ? 'zone' : 'zones'}`;
+
+/** What Stop all will do, in words: "This stops 2 running zones and clears 1 waiting zone." */
+export function stopAllSummary(runningCount: number, waitingCount: number): string {
+  if (runningCount === 0 && waitingCount === 0) return 'Nothing is running or waiting right now.';
+  const parts: string[] = [];
+  if (runningCount > 0) parts.push(`stops ${zones(runningCount)} running`);
+  if (waitingCount > 0) parts.push(`clears ${zones(waitingCount)} waiting`);
+  return `This ${parts.join(' and ')}.`;
+}

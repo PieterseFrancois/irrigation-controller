@@ -19,6 +19,7 @@ import {
   durationFigure,
   formatDuration,
   restrictedSource,
+  stopAllSummary,
   runProgress,
   splitClock,
   statusSummary,
@@ -262,5 +263,16 @@ describe('durationFigure', () => {
     [0, '0', 'sec'],
   ])('%d seconds is %s %s', (sec, value, unit) => {
     expect(durationFigure(sec)).toEqual({ value, unit });
+  });
+});
+
+describe('stopAllSummary', () => {
+  it.each([
+    [2, 1, 'This stops 2 zones running and clears 1 zone waiting.'],
+    [1, 0, 'This stops 1 zone running.'],
+    [0, 3, 'This clears 3 zones waiting.'],
+    [0, 0, 'Nothing is running or waiting right now.'],
+  ])('%d running, %d waiting', (r, w, text) => {
+    expect(stopAllSummary(r, w)).toBe(text);
   });
 });
