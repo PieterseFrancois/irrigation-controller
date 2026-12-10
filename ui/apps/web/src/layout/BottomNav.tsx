@@ -26,8 +26,8 @@ export function BottomNav() {
               <a
                 href={pathFor(route)}
                 aria-current={selected ? 'page' : undefined}
-                class={`flex min-h-[68px] min-w-touch flex-col items-center justify-center gap-1 text-caption ${
-                  selected ? 'bg-light-fill text-on-light' : 'text-text'
+                class={`cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text flex min-h-[68px] min-w-touch flex-col items-center justify-center gap-1 text-caption ${
+                  selected ? 'bg-light-fill text-on-light' : 'text-text hover:bg-glass'
                 }`}
               >
                 <Icon size={24} />
