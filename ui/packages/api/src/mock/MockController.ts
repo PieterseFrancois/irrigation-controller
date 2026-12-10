@@ -179,6 +179,20 @@ export class MockController implements ControllerAdapter {
     if (this.ticks % 5 === 0) this.emit({ type: 'heartbeat' });
   }
 
+  /**
+   * Raise an alert, as the firmware would for an output fault. Not part of the adapter interface:
+   * it exists so the UI can be shown an alert without hardware, and for tests.
+   */
+  raiseAlert(alert: Alert): void {
+    this.alertList = [...this.alertList.filter((x) => x.id !== alert.id), alert];
+    this.emit({ type: 'alert', raised: alert });
+  }
+
+  clearAlert(id: string): void {
+    this.alertList = this.alertList.filter((x) => x.id !== id);
+    this.emit({ type: 'alert', cleared: id });
+  }
+
   // ---- Live resources ----
 
   running = () => this.respond(() => this.runningList.map(toRunningItem));

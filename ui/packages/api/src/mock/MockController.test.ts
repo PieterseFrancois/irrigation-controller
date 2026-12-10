@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MockController } from './MockController';
 import type { ControllerEvent } from '../adapter';
 import {
+  AlertKind,
   AllowedWater,
   ErrorCode,
   NameInvalidReason,
@@ -474,6 +475,30 @@ describe('events', () => {
     mock.events((e) => seen.push(e));
     for (let i = 0; i < 10; i++) advance(1);
     expect(seen.filter((e) => e.type === 'heartbeat')).toHaveLength(2);
+  });
+});
+
+describe('alerts', () => {
+  const fault = {
+    id: 'fault-9',
+    kind: AlertKind.Error,
+    code: 'OutputFault',
+    message: 'Output 9 did not respond',
+    since: START,
+    dismissible: false,
+  };
+
+  it('raises, replaces and clears an alert, and announces each change', async () => {
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+
+    mock.raiseAlert(fault);
+    mock.raiseAlert({ ...fault, message: 'Changed' });
+    expect(await mock.alerts()).toEqual([{ ...fault, message: 'Changed' }]);
+
+    mock.clearAlert('fault-9');
+    expect(await mock.alerts()).toEqual([]);
+    expect(seen.filter((e) => e.type === 'alert')).toHaveLength(3);
   });
 });
 
