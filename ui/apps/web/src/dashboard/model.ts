@@ -75,8 +75,11 @@ export function zoneCaption(
   switch (state.kind) {
     case ZoneStateKind.Running:
       return `Running, ${sources.get(state.item.sourceId)?.name ?? ''}`.replace(/, $/, '');
-    case ZoneStateKind.Queued:
-      return `Waiting, ${sources.get(state.item.sourceId)?.name ?? ''}`.replace(/, $/, '');
+    case ZoneStateKind.Queued: {
+      const time = formatDuration(state.item.durationSec);
+      const water = dualSource ? sources.get(state.item.sourceId)?.name : undefined;
+      return water ? `Waiting, ${time}, ${water}` : `Waiting, ${time}`;
+    }
     case ZoneStateKind.Idle: {
       const only = restrictedSource(zone, sources);
       if (lastStart) {

@@ -103,7 +103,10 @@ describe('zoneCaption', () => {
   it('describes running and waiting', () => {
     const z = zone(1);
     expect(zoneCaption(z, zoneState(z, [run(1)], []), sources, true)).toBe('Running, Recycled');
-    expect(zoneCaption(z, zoneState(z, [], [waiting(1)]), sources, true)).toBe('Waiting, Mains');
+    expect(zoneCaption(z, zoneState(z, [], [waiting(1)]), sources, true)).toBe(
+      'Waiting, 1 min, Mains',
+    );
+    expect(zoneCaption(z, zoneState(z, [], [waiting(1)]), sources, false)).toBe('Waiting, 1 min');
   });
 });
 
