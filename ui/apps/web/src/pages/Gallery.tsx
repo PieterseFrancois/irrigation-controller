@@ -7,11 +7,13 @@ import {
   Button,
   ButtonVariant,
   Dialog,
+  DurationPicker,
   HoldButton,
   RangeButton,
   SegmentedSwitch,
   Sheet,
   SourceChip,
+  SourceSlider,
   StatusBadge,
   ZoneFigure,
   ZoneRow,
@@ -39,6 +41,9 @@ export function Gallery() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [atOnce, setAtOnce] = useState('3');
   const [outcome, setOutcome] = useState('Nothing chosen yet');
+  const [duration, setDuration] = useState(900);
+  const [water, setWater] = useState<1 | 2>(1);
+  const [waterFree, setWaterFree] = useState<1 | 2>(1);
 
   return (
     <>
@@ -238,6 +243,59 @@ export function Gallery() {
             Up to 14, the zones you have set up. Schedules and the dashboard stop at this number.
           </p>
         </Sheet>
+      </Section>
+
+      <Section title="Duration picker">
+        <DurationPicker
+          valueSec={duration}
+          onChange={setDuration}
+          maxSec={3600}
+          doneAt="Done at 18:35"
+        />
+      </Section>
+
+      <Section title="Source slider, free choice">
+        <SourceSlider
+          value={waterFree}
+          onChange={setWaterFree}
+          choices={[
+            { id: 1, name: 'Mains', colour: '#9dd3ff', icon: 'Droplet', detail: 'Valve closed' },
+            {
+              id: 2,
+              name: 'Recycled',
+              colour: '#d4f26b',
+              icon: 'CloudRain',
+              detail: 'Open, in use',
+            },
+          ]}
+        />
+        <p class="text-secondary text-text-muted">
+          A zone that accepts either source. Tap a side or drag the thumb.
+        </p>
+      </Section>
+
+      <Section title="Source slider, Recycled locked">
+        <SourceSlider
+          value={water}
+          onChange={setWater}
+          locked={water === 2 ? [] : [2]}
+          bypassed={water === 2}
+          unlockedNote={water === 2 ? 'Bypass on, one start only' : undefined}
+          choices={[
+            { id: 1, name: 'Mains', colour: '#9dd3ff', icon: 'Droplet', detail: 'Valve closed' },
+            {
+              id: 2,
+              name: 'Recycled',
+              colour: '#d4f26b',
+              icon: 'CloudRain',
+              detail: 'Open, in use',
+            },
+          ]}
+        />
+        <p class="text-secondary text-text-muted">
+          A Mains only zone. The thumb cannot be dragged into the striped area. Press and hold the
+          stripes for 3 seconds to allow Recycled once. Going back to Mains is free.
+        </p>
       </Section>
 
       <Section title="Banner">
