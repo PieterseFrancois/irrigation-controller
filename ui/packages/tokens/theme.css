@@ -66,6 +66,10 @@
   --text-overline--line-height: 1.2;
   --text-overline--font-weight: 800;
   --text-overline--letter-spacing: 0.08em;
+  /* Not in the handoff: the letter inside the small source chip, which is too small for caption. */
+  --text-micro: 10px;
+  --text-micro--line-height: 1;
+  --text-micro--font-weight: 700;
 
   --radius-chip: 6px;
   --radius-sm: 12px;
