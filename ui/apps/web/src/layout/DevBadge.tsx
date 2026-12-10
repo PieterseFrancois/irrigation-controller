@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { AlertKind } from '@irrigation/api';
 import { devMock, usingMock } from '../lib/controller';
 
@@ -15,10 +15,19 @@ type FaultStep = 'None' | 'Fault' | 'Latched';
  */
 export function DevBadge() {
   const [open, setOpen] = useState(false);
-  const [quiet, setQuiet] = useState(false);
+  /** When the controller went quiet, in milliseconds, or null while it is reachable. */
+  const [quietSince, setQuietSince] = useState<number | null>(null);
+  const [, setTick] = useState(0);
   const [override, setOverride] = useState(false);
   const [fault, setFault] = useState<FaultStep>('None');
+  // While quiet, count up so the 15 seconds before the offline banner can be seen.
+  useEffect(() => {
+    if (quietSince === null) return;
+    const timer = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [quietSince]);
   if (!import.meta.env.DEV) return null;
+  const secondsQuiet = quietSince === null ? 0 : Math.floor((Date.now() - quietSince) / 1000);
 
   const raise = (id: string, code: string, message: string): void =>
     devMock?.raiseAlert({
@@ -59,18 +68,24 @@ export function DevBadge() {
       >
         Dev: {usingMock ? 'mock controller' : 'real device'} {open ? '(hide)' : '(tools)'}
       </button>
+      {quietSince !== null ? (
+        <p role="status">
+          {secondsQuiet < 15
+            ? `Quiet for ${secondsQuiet} s. Offline at 15 s.`
+            : 'Quiet. The app should be offline now.'}
+        </p>
+      ) : null}
       {devMock && open ? (
         <div class="flex flex-wrap gap-1">
           <button
             type="button"
             class={buttonClass}
             onClick={() => {
-              if (quiet) devMock?.start();
-              else devMock?.stop();
-              setQuiet(!quiet);
+              devMock?.setReachable(quietSince !== null);
+              setQuietSince(quietSince === null ? Date.now() : null);
             }}
           >
-            {quiet ? 'Reconnect' : 'Go quiet'}
+            {quietSince !== null ? 'Reconnect' : 'Go quiet'}
           </button>
           <button
             type="button"
