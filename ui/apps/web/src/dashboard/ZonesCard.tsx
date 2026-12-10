@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { Hourglass, TriangleAlert } from 'lucide-preact';
+import { Hourglass } from 'lucide-preact';
 import { SourceChip, ZoneRow } from '@irrigation/components';
 import { LoadStatus, remainingSec, store } from '../store';
 import {
@@ -28,32 +28,24 @@ function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined 
           Waiting
         </span>
       );
-    case ZoneStateKind.Fault:
-      return (
-        <span class="inline-flex min-h-8 items-center gap-1 rounded-pill border border-error px-3 text-caption text-error">
-          <TriangleAlert size={14} aria-hidden />
-          Fault
-        </span>
-      );
     case ZoneStateKind.Idle: {
       return mark ? <SourceChip sourceId={mark.id} name={mark.name} colour={mark.colour} /> : null;
     }
   }
 }
 
-/** The list of zones, each with what it is doing now. Tapping an idle zone opens the start sheet. */
+/** The list of zones, each with what it is doing now. Tapping an idle zone opens the start form, and a running zone its run details. */
 export function ZonesCard({
-  onStart,
+  onSelect,
   selectedZoneId,
 }: {
-  onStart: (zone: Zone) => void;
-  /** The zone whose start panel is open, marked in the list. */
+  onSelect: (zone: Zone) => void;
+  /** The zone whose sheet or panel is open, marked in the list. */
   selectedZoneId?: number;
 }) {
   const zones = store.zones.data.value;
   const running = store.running.data.value ?? [];
   const queue = store.queue.data.value ?? [];
-  const alerts = store.alerts.data.value ?? [];
   const dualSource = store.settings.data.value?.dualSource ?? false;
   const sources = store.sourcesById.value;
   const lastStarts = store.lastStarts.data.value;
@@ -63,7 +55,7 @@ export function ZonesCard({
       <h2 id="zones-heading" class="text-subheading">
         Zones
       </h2>
-      <p class="mb-3 text-secondary text-text-muted">Tap a zone to start it</p>
+      <p class="mb-3 text-secondary text-text-muted">Tap a zone to start it or see its run</p>
 
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">
@@ -80,7 +72,7 @@ export function ZonesCard({
           {[...zones]
             .sort((a, b) => a.output - b.output)
             .map((zone) => {
-              const state = zoneState(zone, running, queue, alerts);
+              const state = zoneState(zone, running, queue);
               return (
                 <li
                   key={zone.id}
@@ -90,7 +82,11 @@ export function ZonesCard({
                   <ZoneRow
                     output={zone.output}
                     name={zone.name}
-                    onClick={state.kind === ZoneStateKind.Idle ? () => onStart(zone) : undefined}
+                    onClick={
+                      state.kind === ZoneStateKind.Idle || state.kind === ZoneStateKind.Running
+                        ? () => onSelect(zone)
+                        : undefined
+                    }
                     caption={zoneCaption(
                       zone,
                       state,

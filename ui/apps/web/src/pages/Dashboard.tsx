@@ -7,11 +7,11 @@ import { controller } from '../lib/controller';
 import { useIsTablet } from '../lib/media';
 import { PageHeader } from '../layout/PageHeader';
 import { StatusPanel } from '../dashboard/StatusPanel';
-import { StartPanel, StartSheet } from '../dashboard/StartSheet';
+import { ZonePanel, ZoneSheet } from '../dashboard/ZoneDetail';
 import { ZonesCard } from '../dashboard/ZonesCard';
 
 export function Dashboard() {
-  const [starting, setStarting] = useState<Zone | null>(null);
+  const [selected, setSelected] = useState<Zone | null>(null);
   const tablet = useIsTablet();
   return (
     <>
@@ -28,14 +28,14 @@ export function Dashboard() {
         }
       />
       <div class="flex flex-col gap-3 md:landscape:grid md:landscape:grid-cols-[1fr_384px] md:landscape:items-start">
-        <ZonesCard onStart={setStarting} selectedZoneId={starting?.id} />
-        {tablet && starting ? (
-          <StartPanel zone={starting} onClose={() => setStarting(null)} />
+        <ZonesCard onSelect={setSelected} selectedZoneId={selected?.id} />
+        {tablet && selected ? (
+          <ZonePanel zone={selected} onClose={() => setSelected(null)} />
         ) : (
           <StatusPanel />
         )}
       </div>
-      <StartSheet zone={tablet ? null : starting} onClose={() => setStarting(null)} />
+      <ZoneSheet zone={tablet ? null : selected} onClose={() => setSelected(null)} />
       {/* Room for the status panel that floats above the tab bar on a phone. */}
       <div aria-hidden class="h-40 md:hidden" />
     </>

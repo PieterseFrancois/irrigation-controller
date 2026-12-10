@@ -1,39 +1,19 @@
 // SPDX-License-Identifier: MIT
-import { Play, X } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { Play } from 'lucide-preact';
+import { useState } from 'preact/hooks';
 import { ApiError, SourceState, type SourceId, type Zone } from '@irrigation/api';
-import {
-  Button,
-  DurationPicker,
-  Sheet,
-  SourceSlider,
-  type SourceChoice,
-} from '@irrigation/components';
+import { Button, DurationPicker, SourceSlider, type SourceChoice } from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
-import { allowedWaterLabel, formatDuration } from './model';
+import { controllerFault, formatDuration } from './model';
 import { allowedSources, defaultStart, doneAtLabel, willQueue } from './startModel';
 
 function sourceDetail(open: boolean): string {
   return open ? 'Open, in use' : 'Valve closed';
 }
 
-/** The number tile that names a zone in the start sheet and the start panel. */
-function ZoneTile({ output }: { output: number }) {
-  return (
-    <span class="inline-flex size-13 shrink-0 items-center justify-center rounded-md bg-light-fill text-subheading text-on-light tabular">
-      {output}
-    </span>
-  );
-}
-
-/** What water a zone may use, as the line under its name. */
-function useAllowedWater(zone: Zone | null): string | undefined {
-  const dualSource = store.settings.data.value?.dualSource ?? false;
-  return zone ? allowedWaterLabel(zone, store.sourcesById.value, dualSource) : undefined;
-}
-
-function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
+/** How long, which water and the Start button. Starts the zone, or queues it when it must wait. */
+export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
   const limits = store.limits.data.value;
   const settings = store.settings.data.value;
   const sources = store.activeSources.value;
@@ -45,7 +25,7 @@ function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
     defaultStart(
       zone,
       dualSource,
-      limits ?? { maxRunSec: 3600, outputCount: 0, nameMaxLength: 24 },
+      limits ?? { maxRunSec: 3600, outputCount: 0, nameMaxLength: 24, maxValvesEnergised: 0 },
       store.lastStarts.data.value?.get(zone.id),
     ),
   );
@@ -64,7 +44,10 @@ function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
     store.running.data.value ?? [],
     settings,
     store.override.data.value?.active ?? false,
+    limits,
+    store.sourcesById.value.size > 0 ? [...store.sourcesById.value.values()] : [],
   );
+  const fault = controllerFault(store.alerts.data.value ?? []);
 
   function report(error: unknown): void {
     setProblem(error instanceof ApiError ? error.message : 'Could not reach the controller.');
@@ -141,7 +124,14 @@ function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
         </section>
       ) : null}
 
-      {queued ? (
+      {fault ? (
+        <p
+          role="alert"
+          class="rounded-md border border-error bg-error-bg px-3 py-2 text-body text-error"
+        >
+          {fault.message} No zone can start until this is cleared.
+        </p>
+      ) : queued ? (
         <p class="text-secondary text-warning">
           Something is already running, so this will wait its turn.
         </p>
@@ -157,7 +147,7 @@ function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
 
       <Button
         block
-        disabled={busy}
+        disabled={busy || fault !== undefined}
         icon={Play}
         accent={bypassOn ? 'var(--color-warning)' : source?.colour}
         onClick={() => void start()}
@@ -165,58 +155,5 @@ function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }) {
         {label}
       </Button>
     </div>
-  );
-}
-
-/** On a phone: opens from the bottom when a zone is tapped. It starts that zone, or queues it. */
-export function StartSheet({ zone, onClose }: { zone: Zone | null; onClose: () => void }) {
-  const subtitle = useAllowedWater(zone);
-  return (
-    <Sheet
-      open={zone !== null}
-      onClose={onClose}
-      title={zone?.name ?? ''}
-      subtitle={subtitle}
-      lead={zone ? <ZoneTile output={zone.output} /> : undefined}
-    >
-      {zone ? <StartForm key={zone.id} zone={zone} onClose={onClose} /> : null}
-    </Sheet>
-  );
-}
-
-/**
- * From tablet width up: the same start form in the right hand panel, in place of the status panel.
- * In portrait it sits below the list instead, and scrolls into view when it opens. Tapping another
- * zone switches it to that zone. Closing it, or starting, brings the status back.
- */
-export function StartPanel({ zone, onClose }: { zone: Zone; onClose: () => void }) {
-  const subtitle = useAllowedWater(zone);
-  const panel = useRef<HTMLElement>(null);
-  useEffect(() => {
-    panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [zone.id]);
-  return (
-    <aside
-      ref={panel}
-      aria-label={`Start ${zone.name}`}
-      class="rounded-lg border border-edge bg-green-shadow p-4"
-    >
-      <div class="mb-4 flex items-center gap-3">
-        <ZoneTile output={zone.output} />
-        <div class="min-w-0 flex-1">
-          <h2 class="truncate text-heading">{zone.name}</h2>
-          {subtitle ? <p class="truncate text-secondary text-text-muted">{subtitle}</p> : null}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-edge hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        >
-          <X size={18} aria-hidden />
-        </button>
-      </div>
-      <StartForm key={zone.id} zone={zone} onClose={onClose} />
-    </aside>
   );
 }
