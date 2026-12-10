@@ -10,13 +10,17 @@ export type SheetProps = {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** A line under the title, for example what a zone may use. */
+  subtitle?: string;
+  /** Something before the title, for example a tile with a zone number. */
+  lead?: ComponentChildren;
   children: ComponentChildren;
   /** Pinned under the content, usually the Save button. */
   footer?: ComponentChildren;
 };
 
 /** A panel from the bottom of the screen, for choosing or editing one thing. */
-export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
+export function Sheet({ open, onClose, title, subtitle, lead, children, footer }: SheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ startY: number; startAt: number } | null>(null);
@@ -76,9 +80,15 @@ export function Sheet({ open, onClose, title, children, footer }: SheetProps) {
         <div class="h-1 w-10 rounded-full bg-edge" />
       </div>
       <div class="mb-4 flex items-center justify-between gap-3">
-        <h2 id={titleId} class="text-heading">
-          {title}
-        </h2>
+        <div class="flex min-w-0 flex-1 items-center gap-3">
+          {lead}
+          <div class="min-w-0">
+            <h2 id={titleId} class="truncate text-heading">
+              {title}
+            </h2>
+            {subtitle ? <p class="truncate text-secondary text-text-muted">{subtitle}</p> : null}
+          </div>
+        </div>
         <button
           type="button"
           onClick={onClose}
