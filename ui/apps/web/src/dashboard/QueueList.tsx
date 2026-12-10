@@ -2,7 +2,13 @@
 import { Minus, Plus } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError } from '@irrigation/api';
-import { Button, ButtonVariant, SourceChip } from '@irrigation/components';
+import {
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  SourceChip,
+  SourceChipSize,
+} from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
 import { formatDuration } from './model';
@@ -84,7 +90,7 @@ export function QueueList() {
             <li key={item.id} class="flex items-center gap-3">
               <span
                 aria-hidden
-                class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-edge text-caption tabular"
+                class="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-text-muted text-label tabular"
               >
                 {index + 1}
               </span>
@@ -92,18 +98,24 @@ export function QueueList() {
                 <span class="block truncate text-subheading">
                   {zone ? `${zone.output} ${zone.name}` : 'Removed zone'}
                 </span>
-                <span class="flex items-center gap-1 text-secondary text-text-muted">
+                <span class="mt-1 flex items-center gap-2 text-secondary text-text-muted">
                   {dualSource && source ? (
-                    <>
-                      <SourceChip sourceId={source.id} name={source.name} colour={source.colour} />
-                      {source.name},{' '}
-                    </>
+                    <SourceChip
+                      sourceId={source.id}
+                      name={source.name}
+                      colour={source.colour}
+                      size={SourceChipSize.Small}
+                    />
                   ) : null}
-                  {formatDuration(item.durationSec)}
+                  <span class="min-w-0 truncate leading-none">
+                    {dualSource && source ? `${source.name}, ` : ''}
+                    {formatDuration(item.durationSec)}
+                  </span>
                 </span>
               </span>
               <Button
                 variant={ButtonVariant.Remove}
+                size={ButtonSize.Slim}
                 onClick={() => void controller.removeFromQueue(item.id).catch(console.error)}
               >
                 Remove
