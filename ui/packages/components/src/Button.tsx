@@ -15,6 +15,13 @@ export enum ButtonVariant {
   Stop = 'Stop',
 }
 
+export enum ButtonSize {
+  /** 52 px tall. The default. */
+  Normal = 'Normal',
+  /** 44 px tall, the smallest allowed touch target. For buttons inside a row or a list. */
+  Slim = 'Slim',
+}
+
 export type IconComponent = ComponentType<{
   size?: number;
   'aria-hidden'?: boolean;
@@ -23,6 +30,7 @@ export type IconComponent = ComponentType<{
 
 export type ButtonProps = {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   /** Add an icon only when it helps. The word stays. */
   icon?: IconComponent;
   disabled?: boolean;
@@ -48,6 +56,7 @@ const disabledClass = 'cursor-not-allowed border border-dashed border-edge text-
 
 export function Button({
   variant = ButtonVariant.Primary,
+  size = ButtonSize.Normal,
   icon: Icon,
   disabled = false,
   type = 'button',
@@ -62,7 +71,7 @@ export function Button({
       disabled={disabled}
       onClick={onClick}
       style={accent && !disabled ? { backgroundColor: accent } : undefined}
-      class={`inline-flex h-13 min-h-touch min-w-touch items-center justify-center gap-2 rounded-pill px-5 text-label ${
+      class={`inline-flex ${size === ButtonSize.Slim ? 'h-11' : 'h-13'} min-h-touch min-w-touch items-center justify-center gap-2 rounded-pill px-5 text-label ${
         block ? 'w-full' : ''
       } ${disabled ? disabledClass : `${pressable} ${variantClass[variant]} ${accent ? 'text-on-light hover:brightness-90' : ''}`}`}
     >
