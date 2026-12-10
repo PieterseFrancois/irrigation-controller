@@ -164,6 +164,21 @@ describe('live events', () => {
   });
 });
 
+describe('last starts', () => {
+  it('knows what each zone last ran with, and learns from a new run', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.lastStarts.data.value).toBeDefined());
+    // The seeded history: zone 1 ran 15 minutes on the second source.
+    expect(store.lastStarts.data.value?.get(1)).toEqual({ durationSec: 900, sourceId: 2 });
+    expect(store.lastStarts.data.value?.has(8)).toBe(false);
+
+    await mock.startZone(1, { durationSec: 120, sourceId: 1 });
+    now += 120;
+    mock.tick();
+    expect(store.lastStarts.data.value?.get(1)).toEqual({ durationSec: 120, sourceId: 1 });
+  });
+});
+
 describe('connection', () => {
   it('goes offline after silence and recovers on the next event', () => {
     vi.useFakeTimers();

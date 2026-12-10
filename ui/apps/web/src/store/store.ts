@@ -16,6 +16,7 @@ import type {
   SourceStatus,
   Zone,
 } from '@irrigation/api';
+import { lastStartsFrom, withRun, type LastStart } from './lastStarts';
 import { createResource } from './resource';
 
 export enum Connection {
@@ -59,6 +60,10 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   const alerts = createResource<Alert[]>(() => controller.alerts());
   const sourceStatus = createResource<SourceStatus[]>(() => controller.sourceStatus());
   const nextSchedule = createResource<Schedule | null>(() => controller.nextSchedule());
+  /** What each zone was last started with, from recent runs. A zone that never ran has none. */
+  const lastStarts = createResource<Map<number, LastStart>>(async () =>
+    lastStartsFrom((await controller.runs({ limit: 200 })).runs),
+  );
 
   const everything = [
     limits,
@@ -74,6 +79,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     alerts,
     sourceStatus,
     nextSchedule,
+    lastStarts,
   ];
 
   const connection = signal(Connection.Connecting);
@@ -153,6 +159,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
       }
       case 'run':
         runsVersion.value += 1;
+        lastStarts.update((current) => withRun(current, event.run));
         break;
       case 'config':
         onConfig(event.resource);
@@ -204,6 +211,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     alerts,
     sourceStatus,
     nextSchedule,
+    lastStarts,
     connection,
     runsVersion,
     nowSec,

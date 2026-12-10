@@ -2,6 +2,7 @@
 import { controller } from '../lib/controller';
 import { createStore } from './store';
 
+export * from './lastStarts';
 export * from './resource';
 export * from './store';
 
