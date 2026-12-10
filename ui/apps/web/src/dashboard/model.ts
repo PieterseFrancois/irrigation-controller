@@ -49,6 +49,17 @@ export function restrictedSource(zone: Zone, sources: Map<number, Source>): Sour
   return undefined;
 }
 
+/** What water a zone may use, in the user's own source names, or undefined with one source. */
+export function allowedWaterLabel(
+  zone: Zone,
+  sources: Map<number, Source>,
+  dualSource: boolean,
+): string | undefined {
+  if (!dualSource) return undefined;
+  const only = restrictedSource(zone, sources);
+  return only ? `${only.name} only` : 'Either source';
+}
+
 /** A run length for people: "20 min", "45 s", "6 min 40 s". */
 export function formatDuration(totalSec: number): string {
   const sec = Math.max(0, Math.round(totalSec));
@@ -85,8 +96,7 @@ export function zoneCaption(
         const water = only ? `${only.name} only` : sources.get(lastStart.sourceId)?.name;
         return water ? `${time}, ${water}` : time;
       }
-      if (!dualSource) return 'Ready';
-      return only ? `${only.name} only` : 'Either source';
+      return allowedWaterLabel(zone, sources, dualSource) ?? 'Ready';
     }
   }
 }

@@ -13,6 +13,7 @@ import {
 } from '@irrigation/api';
 import {
   ZoneStateKind,
+  allowedWaterLabel,
   formatClock,
   formatDuration,
   restrictedSource,
@@ -198,5 +199,18 @@ describe('formatDuration', () => {
     [3600, '60 min'],
   ])('%d seconds reads %s', (sec, text) => {
     expect(formatDuration(sec)).toBe(text);
+  });
+});
+
+describe('allowedWaterLabel', () => {
+  it("names the water in the user's words, and is nothing with one source", () => {
+    expect(allowedWaterLabel(zone(1, AllowedWater.FirstSourceOnly), sources, true)).toBe(
+      'Mains only',
+    );
+    expect(allowedWaterLabel(zone(1, AllowedWater.SecondSourceOnly), sources, true)).toBe(
+      'Recycled only',
+    );
+    expect(allowedWaterLabel(zone(1), sources, true)).toBe('Either source');
+    expect(allowedWaterLabel(zone(1), sources, false)).toBeUndefined();
   });
 });
