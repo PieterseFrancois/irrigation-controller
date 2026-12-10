@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+import { Minus, Plus } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { ApiError } from '@irrigation/api';
+import { Button, ButtonVariant, SourceChip } from '@irrigation/components';
+import { controller } from '../lib/controller';
+import { store } from '../store';
+import { formatDuration } from './model';
+import { maxZonesAtOnceAllowed } from './queueModel';
+
+const roundButton =
+  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-edge hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-not-allowed disabled:border-dashed disabled:text-text-muted disabled:hover:bg-transparent';
+
+/** "Zones at once": the master cap, kept within what the valve supply and the zones allow. */
+function ZonesAtOnceStepper() {
+  const settings = store.settings.data.value;
+  const limits = store.limits.data.value;
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!settings || !limits) return null;
+  const max = maxZonesAtOnceAllowed(store.zones.data.value?.length ?? 0, limits);
+
+  async function change(next: number): Promise<void> {
+    if (!settings) return;
+    setProblem(null);
+    try {
+      await controller.updateSettings({ maxZonesAtOnce: next }, settings.rev);
+    } catch (error) {
+      setProblem(error instanceof ApiError ? error.message : 'Could not reach the controller.');
+    }
+  }
+
+  return (
+    <div class="border-t border-edge pt-3">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-label">Zones at once</p>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label="Fewer zones at once"
+            disabled={settings.maxZonesAtOnce <= 1}
+            onClick={() => void change(settings.maxZonesAtOnce - 1)}
+            class={roundButton}
+          >
+            <Minus size={18} aria-hidden />
+          </button>
+          <span class="min-w-6 text-center text-heading tabular" aria-live="polite">
+            {settings.maxZonesAtOnce}
+          </span>
+          <button
+            type="button"
+            aria-label="More zones at once"
+            disabled={settings.maxZonesAtOnce >= max}
+            onClick={() => void change(settings.maxZonesAtOnce + 1)}
+            class={roundButton}
+          >
+            <Plus size={18} aria-hidden />
+          </button>
+        </div>
+      </div>
+      {settings.maxZonesAtOnce >= max ? (
+        <p class="mt-2 text-secondary text-text-muted">
+          The most this controller can run at once is {max}.
+        </p>
+      ) : null}
+      {problem ? <p class="mt-2 text-secondary text-error">{problem}</p> : null}
+    </div>
+  );
+}
+
+/** The waiting zones in order, each with a way to remove it, and the zones at once stepper. */
+export function QueueList() {
+  const queue = store.queue.data.value ?? [];
+  const zones = store.zonesById.value;
+  const sources = store.sourcesById.value;
+  const dualSource = store.settings.data.value?.dualSource ?? false;
+
+  return (
+    <div class="mt-2 rounded-md border border-edge bg-glass p-3">
+      <ol class="flex flex-col gap-3">
+        {queue.map((item, index) => {
+          const zone = zones.get(item.zoneId);
+          const source = sources.get(item.sourceId);
+          return (
+            <li key={item.id} class="flex items-center gap-3">
+              <span
+                aria-hidden
+                class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-edge text-caption tabular"
+              >
+                {index + 1}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-subheading">
+                  {zone ? `${zone.output} ${zone.name}` : 'Removed zone'}
+                </span>
+                <span class="flex items-center gap-1 text-secondary text-text-muted">
+                  {dualSource && source ? (
+                    <>
+                      <SourceChip sourceId={source.id} name={source.name} colour={source.colour} />
+                      {source.name},{' '}
+                    </>
+                  ) : null}
+                  {formatDuration(item.durationSec)}
+                </span>
+              </span>
+              <Button
+                variant={ButtonVariant.Remove}
+                onClick={() => void controller.removeFromQueue(item.id).catch(console.error)}
+              >
+                Remove
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+      <div class="mt-3">
+        <ZonesAtOnceStepper />
+      </div>
+    </div>
+  );
+}

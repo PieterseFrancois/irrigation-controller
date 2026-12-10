@@ -7,6 +7,7 @@ import { controller } from '../lib/controller';
 import { useIsTablet } from '../lib/media';
 import { remainingSec, store } from '../store';
 import { formatClock, statusSummary } from './model';
+import { QueueList } from './QueueList';
 import { clamp, isTap, settlesOpen } from './panelDrag';
 
 /** One line per water source: its mark, its name and whether it is open. */
@@ -67,17 +68,31 @@ function RunningList() {
 }
 
 function WaitingNote() {
+  const [open, setOpen] = useState(false);
   const queue = store.queue.data.value ?? [];
   const first = queue[0];
   if (!first) return null;
   const zone = store.zonesById.value.get(first.zoneId);
   return (
-    <p class="mt-3 flex min-h-touch items-center gap-2 rounded-md border border-warning px-3 text-label text-warning">
-      <Hourglass size={16} aria-hidden class="shrink-0" />
-      <span class="truncate">
-        {queue.length} waiting: {zone ? `${zone.output} ${zone.name}` : 'a removed zone'}
-      </span>
-    </p>
+    <div class="mt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        class="flex min-h-touch w-full cursor-pointer items-center gap-2 rounded-md border border-warning px-3 text-left text-label text-warning hover:bg-warning/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+      >
+        <Hourglass size={16} aria-hidden class="shrink-0" />
+        <span class="flex-1 truncate">
+          {queue.length} waiting: {zone ? `${zone.output} ${zone.name}` : 'a removed zone'}
+        </span>
+        <ChevronDown
+          size={18}
+          aria-hidden
+          class={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open ? <QueueList /> : null}
+    </div>
   );
 }
 
