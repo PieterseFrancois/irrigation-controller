@@ -8,3 +8,4 @@ export * from './SourceChip';
 export * from './StatusBadge';
 export * from './ZoneRow';
 export * from './Dialog';
+export * from './Sheet';
