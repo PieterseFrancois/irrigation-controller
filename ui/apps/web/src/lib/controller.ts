@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { AlertKind, DeviceAdapter, MockController, type ControllerAdapter } from '@irrigation/api';
+import { DeviceAdapter, MockController, type ControllerAdapter } from '@irrigation/api';
 
 /** True only for `pnpm dev`. Production builds and `pnpm dev:device` talk to a real controller. */
 export const usingMock = import.meta.env.MODE === 'mock';
@@ -10,15 +10,6 @@ async function seedDemo(mock: MockController): Promise<void> {
   await mock.startZone(1, { durationSec: minutes(20), sourceId: 2 });
   await mock.startZone(2, { durationSec: minutes(5), sourceId: 2 });
   await mock.startZone(5, { durationSec: minutes(10), sourceId: 1 }); // waits: the other source is open
-  mock.raiseAlert({
-    id: 'fault-output-9',
-    kind: AlertKind.Error,
-    code: 'OutputFault',
-    message: 'Output 9 did not respond.',
-    params: { zoneOutput: 9 },
-    since: Math.floor(Date.now() / 1000),
-    dismissible: false,
-  });
 }
 
 function createController(): ControllerAdapter {

@@ -14,9 +14,12 @@ import {
 import {
   ZoneStateKind,
   allowedWaterLabel,
+  controllerFault,
   formatClock,
   formatDuration,
   restrictedSource,
+  runProgress,
+  splitClock,
   statusSummary,
   zoneCaption,
   zoneSourceMark,
@@ -60,30 +63,23 @@ const waiting = (zoneId: number): QueueItem => ({
   durationSec: 60,
   origin: QueueOrigin.Manual,
 });
-const fault = (zoneOutput: number): Alert => ({
+const fault = (code = 'OutputFault'): Alert => ({
   id: 'f',
   kind: AlertKind.Error,
-  code: 'OutputFault',
+  code,
   message: 'Output fault',
-  params: { zoneOutput },
   since: 0,
   dismissible: false,
 });
 
 describe('zoneState', () => {
   it('is idle when nothing involves the zone', () => {
-    expect(zoneState(zone(1), [run(2)], [waiting(3)], []).kind).toBe(ZoneStateKind.Idle);
+    expect(zoneState(zone(1), [run(2)], [waiting(3)]).kind).toBe(ZoneStateKind.Idle);
   });
 
   it('finds a running or a waiting zone by its stable id', () => {
-    expect(zoneState(zone(1), [run(1)], [], [])).toMatchObject({ kind: ZoneStateKind.Running });
-    expect(zoneState(zone(1), [], [waiting(1)], [])).toMatchObject({ kind: ZoneStateKind.Queued });
-  });
-
-  it('shows a fault for the zone on the faulted output only, and a fault wins', () => {
-    expect(zoneState(zone(1), [], [], [fault(3)]).kind).toBe(ZoneStateKind.Fault);
-    expect(zoneState(zone(1), [], [], [fault(4)]).kind).toBe(ZoneStateKind.Idle);
-    expect(zoneState(zone(1), [run(1)], [], [fault(3)]).kind).toBe(ZoneStateKind.Fault);
+    expect(zoneState(zone(1), [run(1)], [])).toMatchObject({ kind: ZoneStateKind.Running });
+    expect(zoneState(zone(1), [], [waiting(1)])).toMatchObject({ kind: ZoneStateKind.Queued });
   });
 });
 
@@ -104,13 +100,10 @@ describe('zoneCaption', () => {
     expect(zoneCaption(zone(1), idle, sources, false)).toBe('Ready');
   });
 
-  it('describes running, waiting and fault', () => {
+  it('describes running and waiting', () => {
     const z = zone(1);
-    expect(zoneCaption(z, zoneState(z, [run(1)], [], []), sources, true)).toBe('Running, Recycled');
-    expect(zoneCaption(z, zoneState(z, [], [waiting(1)], []), sources, true)).toBe(
-      'Waiting, Mains',
-    );
-    expect(zoneCaption(z, { kind: ZoneStateKind.Fault }, sources, true)).toBe('Needs attention');
+    expect(zoneCaption(z, zoneState(z, [run(1)], []), sources, true)).toBe('Running, Recycled');
+    expect(zoneCaption(z, zoneState(z, [], [waiting(1)]), sources, true)).toBe('Waiting, Mains');
   });
 });
 
@@ -212,5 +205,45 @@ describe('allowedWaterLabel', () => {
     );
     expect(allowedWaterLabel(zone(1), sources, true)).toBe('Either source');
     expect(allowedWaterLabel(zone(1), sources, false)).toBeUndefined();
+  });
+});
+
+describe('splitClock', () => {
+  it.each([
+    [750, 12, 30],
+    [59, 0, 59],
+    [3600, 60, 0],
+    [-4, 0, 0],
+    [61.8, 1, 1],
+  ])('%d seconds is %d min %d sec', (total, min, sec) => {
+    expect(splitClock(total)).toEqual({ min, sec });
+  });
+});
+
+describe('runProgress', () => {
+  const item = { zoneId: 1, sourceId: 1 as const, startedAt: 1000, plannedSec: 600 };
+
+  it('runs from 0 to 1 and stays within them', () => {
+    expect(runProgress(item, 1000)).toBe(0);
+    expect(runProgress(item, 1150)).toBe(0.25);
+    expect(runProgress(item, 1600)).toBe(1);
+    expect(runProgress(item, 5000)).toBe(1);
+    expect(runProgress(item, 500)).toBe(0);
+  });
+
+  it('is complete for a run with no length', () => {
+    expect(runProgress({ ...item, plannedSec: 0 }, 1000)).toBe(1);
+  });
+});
+
+describe('controllerFault', () => {
+  it('finds an output fault, including one that has latched', () => {
+    expect(controllerFault([fault()])?.code).toBe('OutputFault');
+    expect(controllerFault([fault('OutputFaultLatched')])?.code).toBe('OutputFaultLatched');
+  });
+
+  it('is nothing for other alerts', () => {
+    expect(controllerFault([])).toBeUndefined();
+    expect(controllerFault([fault('ClockNotValid')])).toBeUndefined();
   });
 });

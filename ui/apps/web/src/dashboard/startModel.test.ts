@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { AllowedWater, type RunningItem, type Zone } from '@irrigation/api';
+import {
+  AllowedWater,
+  SourceSwitching,
+  type RunningItem,
+  type Source,
+  type Zone,
+} from '@irrigation/api';
 import {
   DEFAULT_START_SEC,
   allowedSources,
@@ -16,7 +22,20 @@ const zone = (allowedWater = AllowedWater.Either): Zone => ({
   allowedWater,
   rev: 1,
 });
-const limits = { maxRunSec: 3600, outputCount: 17, nameMaxLength: 24 };
+const limits = { maxRunSec: 3600, outputCount: 17, nameMaxLength: 24, maxValvesEnergised: 6 };
+const source = (id: 1 | 2, extra: Partial<Source> = {}): Source => ({
+  id,
+  name: `Source ${id}`,
+  icon: 'Droplet',
+  colour: '#fff',
+  switching: SourceSwitching.Automatic,
+  output: id,
+  flowMeter: false,
+  rev: 1,
+  ...extra,
+});
+const sources = [source(1), source(2)];
+const ceiling = { maxValvesEnergised: 6 };
 const running = (sourceId: 1 | 2): RunningItem => ({
   zoneId: 9,
   sourceId,
@@ -70,23 +89,55 @@ describe('defaultStart', () => {
 });
 
 describe('willQueue', () => {
+  const queue = (
+    sourceId: 1 | 2,
+    runningNow: RunningItem[],
+    overrides: Partial<typeof settings> = {},
+    override = false,
+    limit = ceiling,
+    all = sources,
+  ) => willQueue(sourceId, runningNow, { ...settings, ...overrides }, override, limit, all);
+
   it('starts straight away when nothing is running', () => {
-    expect(willQueue(1, [], settings, false)).toBe(false);
+    expect(queue(1, [])).toBe(false);
   });
 
   it('queues when the zones at once limit is reached, whatever the source', () => {
-    expect(willQueue(1, [running(1), running(1)], settings, false)).toBe(true);
-    expect(willQueue(1, [running(1), running(1)], settings, true)).toBe(true);
+    expect(queue(1, [running(1), running(1)])).toBe(true);
+    expect(queue(1, [running(1), running(1)], {}, true)).toBe(true);
   });
 
   it('queues when the other source is open, unless override is on or the rule is off', () => {
-    expect(willQueue(1, [running(2)], settings, false)).toBe(true);
-    expect(willQueue(1, [running(2)], settings, true)).toBe(false);
-    expect(willQueue(1, [running(2)], { ...settings, oneSourceAtATime: false }, false)).toBe(false);
+    expect(queue(1, [running(2)])).toBe(true);
+    expect(queue(1, [running(2)], {}, true)).toBe(false);
+    expect(queue(1, [running(2)], { oneSourceAtATime: false })).toBe(false);
   });
 
   it('runs alongside a zone on the same source', () => {
-    expect(willQueue(1, [running(1)], settings, false)).toBe(false);
+    expect(queue(1, [running(1)])).toBe(false);
+  });
+
+  it('queues when the valve supply would be over its ceiling, counting open source valves', () => {
+    // Two zones on one source: 2 zones + 1 new zone + 1 source valve = 4 valves.
+    const two = [running(1), running(1)];
+    const roomy = { maxZonesAtOnce: 9 };
+    expect(queue(1, two, roomy, false, { maxValvesEnergised: 4 })).toBe(false);
+    expect(queue(1, two, roomy, false, { maxValvesEnergised: 3 })).toBe(true);
+    // With the override on, a second source valve is open as well: 1 + 1 + 2 = 4.
+    expect(queue(2, [running(1)], roomy, true, { maxValvesEnergised: 3 })).toBe(true);
+    expect(queue(2, [running(1)], roomy, true, { maxValvesEnergised: 4 })).toBe(false);
+  });
+
+  it('does not count a manual source, which has no valve to energise', () => {
+    const manual = [source(1, { switching: SourceSwitching.Manual }), source(2)];
+    expect(queue(1, [], {}, false, { maxValvesEnergised: 1 }, manual)).toBe(false);
+    expect(queue(1, [], {}, false, { maxValvesEnergised: 1 }, sources)).toBe(true);
+  });
+
+  it('queues when the source has its own limit and it is reached', () => {
+    const limited = [source(1, { maxZonesAtOnce: 1 }), source(2)];
+    expect(queue(1, [running(1)], { maxZonesAtOnce: 3 }, false, ceiling, limited)).toBe(true);
+    expect(queue(2, [], { maxZonesAtOnce: 3 }, false, ceiling, limited)).toBe(false);
   });
 });
 

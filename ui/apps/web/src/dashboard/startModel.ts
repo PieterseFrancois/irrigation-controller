@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 import {
   AllowedWater,
+  SourceSwitching,
   type Limits,
   type RunningItem,
   type Settings,
+  type Source,
   type SourceId,
   type Zone,
 } from '@irrigation/api';
@@ -46,16 +48,40 @@ export function defaultStart(
 }
 
 /**
+ * How many valves would be open if one more zone started on this source: the running zones, this
+ * zone, and one valve for each automatic source that has a zone running, this one included.
+ */
+export function valvesWith(sourceId: SourceId, running: RunningItem[], sources: Source[]): number {
+  const open = new Set(running.map((r) => r.sourceId));
+  open.add(sourceId);
+  const sourceValves = [...open].filter(
+    (id) => sources.find((s) => s.id === id)?.switching === SourceSwitching.Automatic,
+  ).length;
+  return running.length + 1 + sourceValves;
+}
+
+/**
  * Whether a start now would wait in the queue instead of running: the zones at once limit is
- * reached, or another source is open and one source at a time is on without an override.
+ * reached, the valve supply would be over its ceiling, the source's own limit is reached, or
+ * another source is open and one source at a time is on without an override.
  */
 export function willQueue(
   sourceId: SourceId,
   running: RunningItem[],
   settings: Pick<Settings, 'maxZonesAtOnce' | 'oneSourceAtATime'>,
   overrideActive: boolean,
+  limits: Pick<Limits, 'maxValvesEnergised'>,
+  sources: Source[],
 ): boolean {
   if (running.length >= settings.maxZonesAtOnce) return true;
+  if (valvesWith(sourceId, running, sources) > limits.maxValvesEnergised) return true;
+  const sourceLimit = sources.find((s) => s.id === sourceId)?.maxZonesAtOnce;
+  if (
+    sourceLimit !== undefined &&
+    running.filter((r) => r.sourceId === sourceId).length >= sourceLimit
+  ) {
+    return true;
+  }
   if (overrideActive || !settings.oneSourceAtATime) return false;
   return running.some((r) => r.sourceId !== sourceId);
 }

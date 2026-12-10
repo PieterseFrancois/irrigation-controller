@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {
   AllowedWater,
+  ErrorCode,
   type Alert,
   type QueueItem,
   type RunningItem,
@@ -13,28 +14,18 @@ export enum ZoneStateKind {
   Idle = 'Idle',
   Running = 'Running',
   Queued = 'Queued',
-  Fault = 'Fault',
 }
 
 export type ZoneState =
   | { kind: ZoneStateKind.Idle }
   | { kind: ZoneStateKind.Running; item: RunningItem }
-  | { kind: ZoneStateKind.Queued; item: QueueItem }
-  | { kind: ZoneStateKind.Fault };
+  | { kind: ZoneStateKind.Queued; item: QueueItem };
 
-/** The alert code the controller raises when an output does not do what it was told. */
-const OUTPUT_FAULT = 'OutputFault';
-
-/** What a zone is doing right now. A fault wins, because a faulted zone must not be started. */
-export function zoneState(
-  zone: Zone,
-  running: RunningItem[],
-  queue: QueueItem[],
-  alerts: Alert[],
-): ZoneState {
-  if (alerts.some((a) => a.code === OUTPUT_FAULT && a.params?.zoneOutput === zone.output)) {
-    return { kind: ZoneStateKind.Fault };
-  }
+/**
+ * What a zone is doing right now. There is no per-zone fault: the controller has no way to sense a
+ * valve. A failure of its own output hardware is a controller error instead (see controllerFault).
+ */
+export function zoneState(zone: Zone, running: RunningItem[], queue: QueueItem[]): ZoneState {
   const run = running.find((r) => r.zoneId === zone.id);
   if (run) return { kind: ZoneStateKind.Running, item: run };
   const waiting = queue.find((q) => q.zoneId === zone.id);
@@ -82,8 +73,6 @@ export function zoneCaption(
   lastStart?: LastStart,
 ): string {
   switch (state.kind) {
-    case ZoneStateKind.Fault:
-      return 'Needs attention';
     case ZoneStateKind.Running:
       return `Running, ${sources.get(state.item.sourceId)?.name ?? ''}`.replace(/, $/, '');
     case ZoneStateKind.Queued:
@@ -127,4 +116,26 @@ export function statusSummary(runningCount: number, waitingCount: number): strin
 export function formatClock(totalSec: number): string {
   const sec = Math.max(0, Math.floor(totalSec));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+/** The time left as whole minutes and seconds, for the big "12 min 30 sec" figure. */
+export function splitClock(totalSec: number): { min: number; sec: number } {
+  const sec = Math.max(0, Math.floor(totalSec));
+  return { min: Math.floor(sec / 60), sec: sec % 60 };
+}
+
+/** How far through a run is, from 0 to 1. */
+export function runProgress(item: RunningItem, nowSec: number): number {
+  if (item.plannedSec <= 0) return 1;
+  return Math.min(1, Math.max(0, (nowSec - item.startedAt) / item.plannedSec));
+}
+
+/**
+ * The controller error, if its outputs cannot be trusted: an output or expander failure, or one
+ * that has latched until a person clears it. While it is active no zone may start.
+ */
+export function controllerFault(alerts: Alert[]): Alert | undefined {
+  return alerts.find(
+    (a) => a.code === ErrorCode.OutputFault || a.code === ErrorCode.OutputFaultLatched,
+  );
 }
