@@ -34,7 +34,7 @@ function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined 
   }
 }
 
-/** The list of zones, each with what it is doing now. Tapping an idle zone opens the start form, and a running zone its run details. */
+/** The list of zones, each with what it is doing now. Tapping a zone opens the start form for an idle one, the run details for a running one, and the queue details for a waiting one. */
 export function ZonesCard({
   onSelect,
   selectedZoneId,
@@ -55,7 +55,9 @@ export function ZonesCard({
       <h2 id="zones-heading" class="text-subheading">
         Zones
       </h2>
-      <p class="mb-3 text-secondary text-text-muted">Tap a zone to start it or see its run</p>
+      <p class="mb-3 text-secondary text-text-muted">
+        Tap a zone to start it, see its run or its place in the queue
+      </p>
 
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">
@@ -82,11 +84,7 @@ export function ZonesCard({
                   <ZoneRow
                     output={zone.output}
                     name={zone.name}
-                    onClick={
-                      state.kind === ZoneStateKind.Idle || state.kind === ZoneStateKind.Running
-                        ? () => onSelect(zone)
-                        : undefined
-                    }
+                    onClick={() => onSelect(zone)}
                     caption={zoneCaption(
                       zone,
                       state,

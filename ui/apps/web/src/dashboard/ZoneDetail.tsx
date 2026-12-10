@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { Zone } from '@irrigation/api';
 import { Sheet } from '@irrigation/components';
 import { store } from '../store';
+import { QueueDetails } from './QueueDetails';
 import { RunDetails } from './RunDetails';
 import { StartForm } from './StartForm';
 import { ZoneStateKind, allowedWaterLabel, zoneState } from './model';
@@ -25,13 +26,16 @@ function useAllowedWater(zone: Zone | null): string | undefined {
 
 /**
  * What a tapped zone shows, which follows what the zone is doing right now: the start form for an
- * idle zone, the run details for a running one. If the zone starts or finishes while it is open,
+ * idle zone, the run details for a running one, the queue details for a waiting one. If the zone starts or finishes while it is open,
  * it changes on its own.
  */
 function ZoneContent({ zone, onClose }: { zone: Zone; onClose: () => void }) {
   const state = zoneState(zone, store.running.data.value ?? [], store.queue.data.value ?? []);
   if (state.kind === ZoneStateKind.Running) {
     return <RunDetails zone={zone} item={state.item} onClose={onClose} />;
+  }
+  if (state.kind === ZoneStateKind.Queued) {
+    return <QueueDetails item={state.item} onClose={onClose} />;
   }
   return <StartForm key={zone.id} zone={zone} onClose={onClose} />;
 }
