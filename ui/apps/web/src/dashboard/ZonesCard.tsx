@@ -28,7 +28,7 @@ function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined 
       return (
         <span class="inline-flex items-center gap-1 text-caption text-warning">
           <Hourglass size={14} aria-hidden />
-          Waiting
+          <span class="max-md:sr-only">Waiting</span>
         </span>
       );
     case ZoneStateKind.Idle: {
