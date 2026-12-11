@@ -19,6 +19,7 @@ import type {
   ScheduleDraft,
   ScheduleValidation,
   Settings,
+  SiteMap,
   Source,
   SourceId,
   SourceStatus,
@@ -136,6 +137,11 @@ export interface ControllerAdapter {
 
   /** Clear a latched output fault (`OutputFaultLatched`). Needs the Admin scope later. */
   clearFault(): Promise<void>;
+
+  /** The site map layout. The picture is fetched from `mapImageUrl`. */
+  siteMap(): Promise<SiteMap>;
+  /** Where the map picture is. `rev` makes the browser fetch it again after a change. */
+  mapImageUrl(rev: number): string;
 
   // History
   /** One small entry per zone that has run, for captions and the start sheet's defaults. */

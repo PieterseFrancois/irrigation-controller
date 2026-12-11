@@ -44,6 +44,7 @@ import {
   type ScheduleDraft,
   type ScheduleValidation,
   type Settings,
+  type SiteMap,
   type Source,
   type SourceId,
   type SourceStatus,
@@ -51,6 +52,7 @@ import {
   type Zone,
   type ZoneLastStart,
 } from '../types';
+import { DEMO_MAP_IMAGE, demoLayout } from './demoMap';
 
 export type MockOptions = {
   /** Unix seconds. Inject a fake clock in tests. */
@@ -142,6 +144,7 @@ export class MockController implements ControllerAdapter {
   private bypassState: Bypass = { armed: false };
   private overrideState: Override = { active: false };
   private alertList: Alert[] = [];
+  private mapState: SiteMap = { present: false, rev: 0, layout: { aspect: 1, zones: [] } };
 
   private nextZoneId = 1;
   private nextScheduleId = 1;
@@ -671,6 +674,10 @@ export class MockController implements ControllerAdapter {
       return { runs: page, next: more && last ? last.id : null, latest };
     });
 
+  siteMap = () => this.respond((): SiteMap => structuredClone(this.mapState));
+
+  mapImageUrl = (): string => DEMO_MAP_IMAGE;
+
   lastStarts = () =>
     this.respond((): ZoneLastStart[] => {
       const latest = new Map<number, ZoneLastStart>();
@@ -1110,6 +1117,7 @@ export class MockController implements ControllerAdapter {
           : AllowedWater.Either,
       rev: 1,
     }));
+    this.mapState = { present: true, rev: 1, layout: demoLayout() };
     this.scheduleList = [
       {
         id: this.nextScheduleId++,

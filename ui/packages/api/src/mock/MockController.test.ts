@@ -690,3 +690,30 @@ describe('copies', () => {
     expect((await mock.zone(1)).name).toBe('Front lawn');
   });
 });
+
+describe('the site map', () => {
+  it('has a layout of placed zones in the demo, each pointing at a real zone', async () => {
+    const mock = new MockController({ now: () => now });
+    const map = await mock.siteMap();
+    const zones = await mock.zones();
+    expect(map.present).toBe(true);
+    expect(map.layout.zones.length).toBeGreaterThan(0);
+    for (const placed of map.layout.zones) {
+      expect(zones.some((z) => z.id === placed.zoneId)).toBe(true);
+      expect(placed.points.length).toBeGreaterThanOrEqual(3);
+      for (const p of placed.points) {
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.x).toBeLessThanOrEqual(1);
+        expect(p.y).toBeGreaterThanOrEqual(0);
+        expect(p.y).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('has no map on a first run', async () => {
+    const first = new MockController({ now: () => now, seed: 'SourcesOnly' });
+    const map = await first.siteMap();
+    expect(map.present).toBe(false);
+    expect(map.layout.zones).toEqual([]);
+  });
+});

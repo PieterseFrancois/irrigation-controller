@@ -33,6 +33,7 @@ import {
   type ScheduleDraft,
   type ScheduleValidation,
   type Settings,
+  type SiteMap,
   type Source,
   type SourceId,
   type SourceStatus,
@@ -152,6 +153,8 @@ export class DeviceAdapter implements ControllerAdapter {
     return this.get<RunsPage>(qs ? `/runs?${qs}` : '/runs');
   };
   clearFault = () => this.request<void>('POST', '/controller/clear-fault');
+  siteMap = () => this.get<SiteMap>('/map');
+  mapImageUrl = (rev: number) => `${this.base}/map/image?rev=${rev}`;
   lastStarts = () => this.get<ZoneLastStart[]>('/zones/last-starts');
   run = (id: number) => this.get<Run>(`/runs/${id}`);
 

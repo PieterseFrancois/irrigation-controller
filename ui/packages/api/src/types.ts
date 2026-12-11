@@ -264,3 +264,28 @@ export type RunsQuery = {
   result?: RunResult;
   problems?: boolean;
 };
+
+/** How a zone is drawn on the site map. The shape only tells the editor which handles to show. */
+export enum MapShape {
+  Box = 'Box',
+  Outline = 'Outline',
+}
+
+/** A point on the map as a fraction of the picture: 0, 0 is the top left and 1, 1 the bottom right. */
+export type MapPoint = { x: number; y: number };
+
+/** One zone on the map. A Box is four points, an Outline has three or more. */
+export type MapZone = { zoneId: number; shape: MapShape; points: MapPoint[] };
+
+/** Where the zones sit on the picture. A zone with no entry is not placed yet. */
+export type MapLayout = {
+  /** The picture's width divided by its height. */
+  aspect: number;
+  zones: MapZone[];
+};
+
+/**
+ * The site map. `present` is false until a picture has been uploaded (a blank one counts), and then
+ * the layout is empty. The picture itself is a separate request, cached by `rev`.
+ */
+export type SiteMap = { present: boolean; rev: number; layout: MapLayout };
