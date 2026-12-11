@@ -122,6 +122,7 @@ export function StatusPanel() {
   const [fullHeight, setFullHeight] = useState(0);
   const content = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   /** How tall the panel is when closed, so the page can leave exactly that much room under the cards. */
   const [closedHeight, setClosedHeight] = useState(0);
   const drag = useRef<{ startY: number; startAt: number; startHeight: number } | null>(null);
@@ -131,13 +132,26 @@ export function StatusPanel() {
   const busy = runningCount > 0;
   const maxAtOnce = store.settings.data.value?.maxZonesAtOnce ?? 1;
 
+  /** The panel's height without its running list, as it really is now (it may be mid-animation). */
+  function measureClosed(): void {
+    const closed = (panel.current?.offsetHeight ?? 0) - (wrap.current?.offsetHeight ?? 0);
+    setClosedHeight((c) => (c === closed ? c : closed));
+  }
+
+  // Fonts loading or the window resizing change the height without a render, so watch it too.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureClosed);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // The list grows and shrinks as zones start and stop, so measure again after every render.
   useEffect(() => {
     const measured = content.current?.scrollHeight ?? 0;
     if (measured !== fullHeight) setFullHeight(measured);
-    const shown = tablet ? 0 : (dragHeight ?? (expanded ? fullHeight : 0));
-    const closed = (panel.current?.offsetHeight ?? 0) - shown;
-    if (closed !== closedHeight) setClosedHeight(closed);
+    measureClosed();
   });
 
   function onDragStart(e: PointerEvent): void {
@@ -227,6 +241,7 @@ export function StatusPanel() {
           </div>
 
           <div
+            ref={wrap}
             style={contentHeight === undefined ? undefined : { height: `${contentHeight}px` }}
             class={`overflow-hidden md:overflow-visible ${
               dragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
@@ -246,7 +261,7 @@ export function StatusPanel() {
         The 12 px is the gap the page layout already adds above this spacer. */}
       <div
         aria-hidden
-        class="md:hidden"
+        class="shrink-0 md:hidden"
         style={{ height: `${Math.max(0, closedHeight - 12)}px` }}
       />
     </>
