@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { ComponentChildren } from 'preact';
 import { Play } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError, SourceState, type SourceId, type Zone } from '@irrigation/api';
@@ -16,6 +17,34 @@ import {
 
 function sourceDetail(open: boolean): string {
   return open ? 'Open, in use' : 'Valve closed';
+}
+
+/**
+ * A step title. With two steps (two water sources) each has its number in a circle, so the order is
+ * clear. With one source there is only one step, so no number is shown.
+ */
+function StepHeading({
+  id,
+  step,
+  children,
+}: {
+  id: string;
+  step?: number;
+  children: ComponentChildren;
+}) {
+  return (
+    <h3 id={id} class="mb-3 flex items-center gap-3 text-subheading">
+      {step === undefined ? null : (
+        <span
+          aria-hidden
+          class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-light-fill text-caption leading-none text-on-light tabular"
+        >
+          {step}
+        </span>
+      )}
+      {children}
+    </h3>
+  );
 }
 
 /** How long, which water and the Start button. Starts the zone, or queues it when it must wait. */
@@ -106,9 +135,9 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
   return (
     <div class="flex flex-col gap-5">
       <section aria-labelledby="how-long">
-        <h3 id="how-long" class="mb-3 text-subheading">
+        <StepHeading id="how-long" step={choices ? 1 : undefined}>
           How long?
-        </h3>
+        </StepHeading>
         <DurationPicker
           valueSec={choice.durationSec}
           onChange={(durationSec) => setChoice((c) => ({ ...c, durationSec }))}
@@ -119,9 +148,9 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
 
       {choices ? (
         <section aria-labelledby="which-water">
-          <h3 id="which-water" class="mb-3 text-subheading">
+          <StepHeading id="which-water" step={2}>
             Which water?
-          </h3>
+          </StepHeading>
           <SourceSlider
             choices={choices}
             value={sourceId}
