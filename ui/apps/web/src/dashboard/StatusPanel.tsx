@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-import { ChevronDown, Hourglass, Square } from 'lucide-preact';
+import { ChevronDown, Circle, Hourglass, Square } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { SourceChip } from '@irrigation/components';
+import { SourceChip, SourceIcon } from '@irrigation/components';
 import { SourceState } from '@irrigation/api';
 import { controller } from '../lib/controller';
 import { useIsTablet } from '../lib/media';
@@ -10,19 +10,25 @@ import { formatClock, statusSummary } from './model';
 import { QueueList } from './QueueList';
 import { clamp, isTap, settlesOpen } from './panelDrag';
 
-/** One line per water source: its mark, its name and whether it is open. */
+/**
+ * One item per water source: its icon, its name and whether it is open. Open is in the source's own
+ * colour and bold, closed is quiet, and the word is always there so colour is never the only sign.
+ */
 function SourceStatusLine() {
   const states = store.sourceStatus.data.value ?? [];
   return (
-    <ul class="flex items-center justify-between gap-3 pt-2 text-secondary">
+    <ul class="flex items-center justify-between gap-3 pt-3 text-secondary">
       {store.activeSources.value.map((source) => {
         const open = states.find((s) => s.id === source.id)?.state === SourceState.Open;
         return (
-          <li key={source.id} class="flex items-center gap-2">
-            <SourceChip sourceId={source.id} name={source.name} colour={source.colour} />
-            <span class={open ? 'text-label' : 'text-text-muted'}>
-              {source.name} {open ? 'open' : 'closed'}
-            </span>
+          <li
+            key={source.id}
+            style={open ? { color: source.colour } : undefined}
+            class={`flex items-center gap-2 ${open ? 'text-label' : ''}`}
+          >
+            <SourceIcon name={source.icon} size={16} />
+            <span class={open ? undefined : 'text-label'}>{source.name}</span>
+            <span class={open ? undefined : 'text-text-muted'}>{open ? 'open' : 'closed'}</span>
           </li>
         );
       })}
@@ -36,6 +42,12 @@ function RunningList() {
   const zones = store.zonesById.value;
   return (
     <ul class="mt-3 flex flex-col gap-2">
+      {running.length === 0 ? (
+        <li class="hidden min-h-14 items-center gap-3 rounded-md border border-dashed border-edge px-4 md:flex">
+          <Circle size={16} aria-hidden class="shrink-0" />
+          <span class="text-subheading">Nothing running</span>
+        </li>
+      ) : null}
       {running.map((item) => {
         const zone = zones.get(item.zoneId);
         const source = sources.get(item.sourceId);
@@ -45,11 +57,11 @@ function RunningList() {
             <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-light-fill text-label text-on-light tabular">
               {zone?.output}
             </span>
-            <span class="min-w-0 flex-1 truncate text-subheading">{name}</span>
+            <span class="min-w-0 flex-1 text-subheading md:leading-tight">{name}</span>
             {source ? (
               <SourceChip sourceId={source.id} name={source.name} colour={source.colour} />
             ) : null}
-            <span class="text-heading tabular">
+            <span class="min-w-[5ch] text-right text-heading tabular">
               {formatClock(remainingSec(item, store.nowSec.value))}
             </span>
             <button
@@ -109,16 +121,23 @@ export function StatusPanel() {
   /** The height of the running list and waiting note, measured, so the panel can animate to it. */
   const [fullHeight, setFullHeight] = useState(0);
   const content = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  /** How tall the panel is when closed, so the page can leave exactly that much room under the cards. */
+  const [closedHeight, setClosedHeight] = useState(0);
   const drag = useRef<{ startY: number; startAt: number; startHeight: number } | null>(null);
 
   const runningCount = store.running.data.value?.length ?? 0;
   const waitingCount = store.queue.data.value?.length ?? 0;
   const busy = runningCount > 0;
+  const maxAtOnce = store.settings.data.value?.maxZonesAtOnce ?? 1;
 
   // The list grows and shrinks as zones start and stop, so measure again after every render.
   useEffect(() => {
     const measured = content.current?.scrollHeight ?? 0;
     if (measured !== fullHeight) setFullHeight(measured);
+    const shown = tablet ? 0 : (dragHeight ?? (expanded ? fullHeight : 0));
+    const closed = (panel.current?.offsetHeight ?? 0) - shown;
+    if (closed !== closedHeight) setClosedHeight(closed);
   });
 
   function onDragStart(e: PointerEvent): void {
@@ -152,54 +171,84 @@ export function StatusPanel() {
   const contentHeight = tablet ? undefined : (dragHeight ?? (expanded ? fullHeight : 0));
 
   return (
-    <aside
-      aria-label="Water status"
-      class="fixed inset-x-0 bottom-[calc(69px+env(safe-area-inset-bottom))] z-10 rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-0 pb-3 md:static md:rounded-lg md:border md:p-4"
-    >
-      <div class="mx-auto max-w-[880px] md:max-w-none">
-        {/* The handle. Drag it up or down. A tap on it opens or closes the panel too. */}
-        <div
-          aria-hidden
-          onPointerDown={onDragStart}
-          onPointerMove={onDragMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragEnd}
-          class="-mx-4 flex cursor-grab touch-none justify-center py-3 active:cursor-grabbing md:hidden"
-        >
-          <div class="h-1 w-10 rounded-full bg-edge" />
-        </div>
-
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-          class="flex min-h-touch w-full cursor-pointer items-center gap-3 text-left md:pointer-events-none md:cursor-default"
-        >
-          <span
+    <>
+      <aside
+        ref={panel}
+        aria-label="Water status"
+        class="fixed inset-x-0 bottom-[calc(69px+env(safe-area-inset-bottom))] z-10 rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-0 pb-3 md:static md:rounded-lg md:border md:p-4 md:landscape:self-stretch"
+      >
+        <div class="mx-auto flex max-w-[880px] flex-col md:h-full md:max-w-none">
+          {/* The handle. Drag it up or down. A tap on it opens or closes the panel too. */}
+          <div
             aria-hidden
-            class={`size-2.5 shrink-0 rounded-full ${busy ? 'bg-recycled' : 'bg-text-muted'}`}
-          />
-          <span class="flex-1 text-heading">{statusSummary(runningCount, waitingCount)}</span>
-          <ChevronDown
-            size={20}
-            aria-hidden
-            class={`transition-transform md:hidden ${expanded ? '' : 'rotate-180'}`}
-          />
-        </button>
+            onPointerDown={onDragStart}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            class="-mx-4 flex cursor-grab touch-none justify-center py-3 active:cursor-grabbing md:hidden"
+          >
+            <div class="h-1 w-10 rounded-full bg-edge" />
+          </div>
 
-        <div
-          style={contentHeight === undefined ? undefined : { height: `${contentHeight}px` }}
-          class={`overflow-hidden md:overflow-visible ${
-            dragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
-          }`}
-        >
-          <div ref={content} class="flow-root">
-            <RunningList />
-            <WaitingNote />
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+            class="flex min-h-touch w-full cursor-pointer items-center gap-3 text-left md:hidden"
+          >
+            {expanded ? (
+              <span class="flex flex-1 items-baseline gap-2">
+                <span class="text-heading">Running now</span>
+                <span class="text-secondary text-text-muted">
+                  {runningCount} of {maxAtOnce}
+                </span>
+              </span>
+            ) : (
+              <>
+                <span
+                  aria-hidden
+                  class={`size-2.5 shrink-0 rounded-full ${busy ? 'bg-recycled' : 'bg-text-muted'}`}
+                />
+                <span class="flex-1 text-heading">{statusSummary(runningCount, waitingCount)}</span>
+              </>
+            )}
+            <ChevronDown
+              size={20}
+              aria-hidden
+              class={`transition-transform md:hidden ${expanded ? '' : 'rotate-180'}`}
+            />
+          </button>
+
+          <div class="hidden items-baseline justify-between gap-3 md:flex">
+            <h2 class="text-heading">Running now</h2>
+            <span class="text-secondary text-text-muted">
+              {runningCount} running, max {maxAtOnce}
+            </span>
+          </div>
+
+          <div
+            style={contentHeight === undefined ? undefined : { height: `${contentHeight}px` }}
+            class={`overflow-hidden md:overflow-visible ${
+              dragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
+            }`}
+          >
+            <div ref={content} class="flow-root">
+              <RunningList />
+              <WaitingNote />
+            </div>
+          </div>
+          <div class="md:mt-auto">
+            <SourceStatusLine />
           </div>
         </div>
-        <SourceStatusLine />
-      </div>
-    </aside>
+      </aside>
+      {/* Room under the cards for the closed panel that floats above the tab bar on a phone.
+        The 12 px is the gap the page layout already adds above this spacer. */}
+      <div
+        aria-hidden
+        class="md:hidden"
+        style={{ height: `${Math.max(0, closedHeight - 12)}px` }}
+      />
+    </>
   );
 }

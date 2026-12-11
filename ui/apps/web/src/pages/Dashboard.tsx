@@ -50,8 +50,6 @@ export function Dashboard() {
         )}
       </div>
       <ZoneSheet zone={tablet ? null : selected} onClose={() => setSelected(null)} />
-      {/* Room for the status panel that floats above the tab bar on a phone. */}
-      <div aria-hidden class="h-40 md:hidden" />
     </>
   );
 }
