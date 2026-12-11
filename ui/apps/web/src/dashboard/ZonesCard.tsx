@@ -20,12 +20,26 @@ import {
 import type { Source, Zone } from '@irrigation/api';
 
 /** What goes on the right of a zone row. State is always a word or a figure, never colour alone. */
-function Trailing({ state, mark }: { state: ZoneState; mark: Source | undefined }) {
+function Trailing({
+  state,
+  mark,
+  runSource,
+}: {
+  state: ZoneState;
+  mark: Source | undefined;
+  /** With two sources, the source a running zone is using, shown beside its time. */
+  runSource: Source | undefined;
+}) {
   switch (state.kind) {
     case ZoneStateKind.Running:
       return (
-        <span class="text-label text-recycled tabular">
-          {formatClock(remainingSec(state.item, store.nowSec.value))}
+        <span class="inline-flex items-center gap-2">
+          <span class="text-label text-recycled tabular">
+            {formatClock(remainingSec(state.item, store.nowSec.value))}
+          </span>
+          {runSource ? (
+            <SourceChip sourceId={runSource.id} name={runSource.name} colour={runSource.colour} />
+          ) : null}
         </span>
       );
     case ZoneStateKind.Queued:
@@ -150,6 +164,11 @@ export function ZonesCard({
                         trailing={
                           <Trailing
                             state={state}
+                            runSource={
+                              dualSource && state.kind === ZoneStateKind.Running
+                                ? sources.get(state.item.sourceId)
+                                : undefined
+                            }
                             mark={zoneSourceMark(
                               zone,
                               sources,

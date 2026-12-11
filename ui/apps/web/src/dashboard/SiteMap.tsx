@@ -315,6 +315,11 @@ export function SiteMap({
                 const centre = labelPoint(placement.points);
                 const hit = hitBox(box, centre, size.width, size.height);
                 const selected = zone.id === selectedZoneId;
+                // With two sources, a running zone is filled with its source's own colour.
+                const runSource =
+                  dualSource && state.kind === ZoneStateKind.Running
+                    ? store.sourcesById.value.get(state.item.sourceId)
+                    : undefined;
                 return (
                   <g
                     key={zone.id}
@@ -356,6 +361,9 @@ export function SiteMap({
                       d={polygonPath(placement.points, viewWidth, UNITS)}
                       vector-effect="non-scaling-stroke"
                       stroke-linejoin="round"
+                      style={
+                        runSource ? { fill: runSource.colour, stroke: runSource.colour } : undefined
+                      }
                       class={`[stroke-width:2] group-focus-visible:[stroke-width:5] ${outlineClass(state, line)}`}
                     />
                     {/* A small shape is hard to tap, so it also has an invisible, larger target. */}
