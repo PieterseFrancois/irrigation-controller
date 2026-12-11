@@ -28,7 +28,7 @@ export function MapLegend() {
       {open ? (
         <div
           id="map-legend"
-          class="pointer-events-auto flex w-full justify-center gap-x-8 rounded-md border border-edge bg-green-shadow/95 px-4 py-3 text-secondary text-text-muted"
+          class="pointer-events-auto flex w-fit max-w-full gap-x-8 rounded-md border border-edge bg-green-shadow/95 px-4 py-3 text-secondary text-text-muted"
         >
           {dualSource ? (
             <ul class="flex flex-col gap-1.5">
