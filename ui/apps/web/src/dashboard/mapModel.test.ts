@@ -5,6 +5,7 @@ import {
   LabelDetail,
   ZoneLine,
   boundsOf,
+  fitInside,
   hitBox,
   labelDetail,
   labelPoint,
@@ -116,5 +117,21 @@ describe('hitBox', () => {
 describe('polygonPath', () => {
   it('scales the points to the map and closes the path', () => {
     expect(polygonPath(square, 400, 300)).toBe('M80 60 L240 60 L240 180 L80 180 Z');
+  });
+});
+
+describe('fitInside', () => {
+  it('fills the width when the space is tall', () => {
+    expect(fitInside(400, 900, 4 / 3)).toEqual({ width: 400, height: 300 });
+  });
+
+  it('fills the height when the space is wide', () => {
+    const fit = fitInside(900, 300, 4 / 3);
+    expect(fit.width).toBeCloseTo(400);
+    expect(fit.height).toBeCloseTo(300);
+  });
+
+  it('is empty when there is no space', () => {
+    expect(fitInside(0, 300, 1)).toEqual({ width: 0, height: 0 });
   });
 });

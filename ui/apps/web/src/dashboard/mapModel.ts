@@ -130,3 +130,14 @@ export function polygonPath(points: MapPoint[], width: number, height: number): 
       .join(' ') + ' Z'
   );
 }
+
+/** The biggest box with the picture's shape that fits inside the space, both in px. */
+export function fitInside(
+  spaceWidth: number,
+  spaceHeight: number,
+  aspect: number,
+): { width: number; height: number } {
+  if (spaceWidth <= 0 || spaceHeight <= 0 || aspect <= 0) return { width: 0, height: 0 };
+  const width = Math.min(spaceWidth, spaceHeight * aspect);
+  return { width, height: width / aspect };
+}
