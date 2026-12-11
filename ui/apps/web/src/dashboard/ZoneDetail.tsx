@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import { X } from 'lucide-preact';
-import { useEffect, useRef } from 'preact/hooks';
 import type { Zone } from '@irrigation/api';
 import { Sheet } from '@irrigation/components';
 import { store } from '../store';
@@ -58,21 +57,13 @@ export function ZoneSheet({ zone, onClose }: { zone: Zone | null; onClose: () =>
 
 /**
  * From tablet width up: the same content in the right hand panel, in place of the status panel.
- * In portrait it sits below the list instead, and scrolls into view when it opens. Tapping another
+ * In portrait it sits below the list instead, and the list shrinks to make room. Tapping another
  * zone switches it to that zone. Closing it, or finishing, brings the status back.
  */
 export function ZonePanel({ zone, onClose }: { zone: Zone; onClose: () => void }) {
   const subtitle = useAllowedWater(zone);
-  const panel = useRef<HTMLElement>(null);
-  useEffect(() => {
-    panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [zone.id]);
   return (
-    <aside
-      ref={panel}
-      aria-label={zone.name}
-      class="rounded-lg border border-edge bg-green-shadow p-4"
-    >
+    <aside aria-label={zone.name} class="rounded-lg border border-edge bg-green-shadow p-4">
       <div class="mb-4 flex items-center gap-3">
         <ZoneTile output={zone.output} />
         <div class="min-w-0 flex-1">

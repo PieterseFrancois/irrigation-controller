@@ -15,15 +15,13 @@ export function AppShell({
   fill = false,
 }: {
   children: ComponentChildren;
-  /** The page fills the window and does not scroll itself (phone, and tablet in landscape). */
+  /** The page fills the window and does not scroll itself (the Dashboard: the zone list scrolls inside its card). */
   fill?: boolean;
 }) {
   return (
     <div
       class={`flex min-h-dvh flex-col overflow-x-hidden bg-page font-sans text-body text-text ${
-        fill
-          ? 'max-md:fixed max-md:inset-0 max-md:overflow-hidden md:landscape:fixed md:landscape:inset-0 md:landscape:overflow-hidden'
-          : ''
+        fill ? 'fixed inset-0 overflow-hidden' : ''
       }`}
     >
       <DevBadge />
