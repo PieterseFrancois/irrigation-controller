@@ -190,7 +190,7 @@ export function StatusPanel({ notice }: { notice?: ComponentChildren }) {
       <aside
         ref={panel}
         aria-label="Water status"
-        class="fixed inset-x-0 bottom-[calc(69px+env(safe-area-inset-bottom))] z-10 rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-0 pb-3 md:static md:rounded-lg md:border md:p-4 md:landscape:self-stretch"
+        class="fixed inset-x-0 bottom-[calc(69px+env(safe-area-inset-bottom))] z-10 rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-0 pb-3 md:static md:min-h-0 md:rounded-lg md:border md:p-4 md:landscape:self-stretch"
       >
         <div class="mx-auto flex max-w-[880px] flex-col md:h-full md:max-w-none">
           {/* Something that belongs at the top of the card, such as the next schedule. */}
@@ -246,7 +246,9 @@ export function StatusPanel({ notice }: { notice?: ComponentChildren }) {
           <div
             ref={wrap}
             style={contentHeight === undefined ? undefined : { height: `${contentHeight}px` }}
-            class={`overflow-hidden md:overflow-visible ${
+            // From tablet width the running list and the queue scroll inside the card, between the fixed
+            // header and the water line, when there are more of them than room.
+            class={`overflow-hidden md:min-h-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:[scrollbar-color:rgb(255_255_255/0.28)_transparent] md:[scrollbar-width:thin] ${
               dragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
             }`}
           >

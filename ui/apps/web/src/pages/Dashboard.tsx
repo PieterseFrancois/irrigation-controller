@@ -51,7 +51,7 @@ export function Dashboard() {
       <DashboardNotices />
       {/* Beside the zones on a wide screen the reminder sits in the right column instead. */}
       {wide ? null : <ScheduleReminder class="mb-3" />}
-      <div class="flex flex-col gap-3 min-h-0 min-w-0 flex-1 md:landscape:grid md:landscape:grid-cols-[1fr_384px]">
+      <div class="flex flex-col gap-3 min-h-0 min-w-0 flex-1 md:landscape:grid md:landscape:grid-cols-[1fr_384px] md:landscape:grid-rows-[minmax(0,1fr)]">
         {setup ? (
           <SetupChecklist />
         ) : (
