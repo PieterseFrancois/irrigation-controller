@@ -39,7 +39,7 @@ export function RunDetails({
   return (
     <div class="flex flex-col gap-5">
       {source ? (
-        <p class="flex items-center gap-2 text-label">
+        <p class="flex items-center justify-center gap-2 text-label">
           <SourceChip sourceId={source.id} name={source.name} colour={source.colour} />
           {dualSource ? `Running on ${source.name}` : 'Running'}
         </p>

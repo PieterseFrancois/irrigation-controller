@@ -11,7 +11,7 @@ import { ZoneStateKind, allowedWaterLabel, zoneState } from './model';
 /** The number tile that names a zone at the top of its sheet or panel. */
 function ZoneTile({ output }: { output: number }) {
   return (
-    <span class="inline-flex size-13 shrink-0 items-center justify-center rounded-md bg-light-fill text-subheading text-on-light tabular">
+    <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-light-fill text-subheading text-on-light tabular">
       {output}
     </span>
   );
