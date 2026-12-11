@@ -58,8 +58,12 @@ export type MockOptions = {
   /** Simulated network delay for every call. Default 0. */
   latencyMs?: number;
   limits?: Partial<Limits>;
-  /** Fill the mock with example zones, sources, a schedule and some history. Default true. */
-  seed?: boolean;
+  /**
+   * What to fill the mock with. True (the default) is example zones, sources, a schedule and some
+   * history. 'SourcesOnly' is a controller on its first run: the two sources exist, but there are
+   * no zones, schedules or runs. False is completely empty.
+   */
+  seed?: boolean | 'SourcesOnly';
   /** Seconds a bypass stays armed. Default 60 (a firmware setting on the device). */
   bypassTimeoutSec?: number;
 };
@@ -162,7 +166,8 @@ export class MockController implements ControllerAdapter {
       ...options.limits,
     };
     this.bootedAt = this.now();
-    if (options.seed ?? true) this.seed();
+    const seed = options.seed ?? true;
+    if (seed) this.seed(seed === 'SourcesOnly');
   }
 
   /** Start the one second timer that completes runs and expires the bypass. */
@@ -1061,7 +1066,7 @@ export class MockController implements ControllerAdapter {
 
   // ---- Example data ----
 
-  private seed(): void {
+  private seed(sourcesOnly: boolean): void {
     this.sourceList = [
       {
         id: 1,
@@ -1084,6 +1089,7 @@ export class MockController implements ControllerAdapter {
         rev: 1,
       },
     ];
+    if (sourcesOnly) return;
     const names = [
       'Front lawn',
       'Back lawn',

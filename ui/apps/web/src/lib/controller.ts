@@ -17,9 +17,11 @@ export let devMock: MockController | undefined;
 
 function createController(): ControllerAdapter {
   if (!usingMock) return new DeviceAdapter();
-  const mock = new MockController({ latencyMs: 150 });
+  // `?mock=empty` is a controller on its first run, to see the setup screens.
+  const empty = new URLSearchParams(window.location.search).get('mock') === 'empty';
+  const mock = new MockController({ latencyMs: 150, seed: empty ? 'SourcesOnly' : true });
   mock.start();
-  void seedDemo(mock);
+  if (!empty) void seedDemo(mock);
   devMock = mock;
   return mock;
 }

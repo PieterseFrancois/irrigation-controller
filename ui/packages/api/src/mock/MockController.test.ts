@@ -622,6 +622,27 @@ describe('alerts', () => {
   });
 });
 
+describe('a controller on its first run', () => {
+  it('has its two sources but no zones, schedules or runs', async () => {
+    const first = new MockController({ now: () => now, seed: 'SourcesOnly' });
+    expect(await first.sources()).toHaveLength(2);
+    expect(await first.zones()).toEqual([]);
+    expect(await first.schedules()).toEqual([]);
+    expect((await first.runs()).runs).toEqual([]);
+    expect(await first.lastStarts()).toEqual([]);
+  });
+
+  it('lets the first zone be added on a free output', async () => {
+    const first = new MockController({ now: () => now, seed: 'SourcesOnly' });
+    const zone = await first.createZone({
+      output: 3,
+      name: 'Front lawn',
+      allowedWater: AllowedWater.Either,
+    });
+    expect(zone.id).toBe(1);
+  });
+});
+
 describe('reachability', () => {
   it('sends nothing and fails every call while unreachable, then says hello on reconnecting', async () => {
     const seen: ControllerEvent[] = [];
