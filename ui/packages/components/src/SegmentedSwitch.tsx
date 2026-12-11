@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { pressable } from './interactive';
 
+export enum SwitchSize {
+  /** Segments 44 px high, the minimum touch size. */
+  Normal = 'Normal',
+  /** Segments 36 px high inside a 44 px pill, for a crowded card header. */
+  Slim = 'Slim',
+}
+
 export type SegmentOption<T extends string> = { value: T; label: string };
 
 export type SegmentedSwitchProps<T extends string> = {
@@ -10,6 +17,7 @@ export type SegmentedSwitchProps<T extends string> = {
   onChange: (value: T) => void;
   /** Names the group for screen readers, for example "History view". */
   label: string;
+  size?: SwitchSize;
 };
 
 /** Views of the same thing, such as Zones | Runs. Arrow keys move between segments. */
@@ -18,6 +26,7 @@ export function SegmentedSwitch<T extends string>({
   value,
   onChange,
   label,
+  size = SwitchSize.Normal,
 }: SegmentedSwitchProps<T>) {
   const selectedIndex = Math.max(
     0,
@@ -53,7 +62,7 @@ export function SegmentedSwitch<T extends string>({
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
-            class={`${pressable} min-h-touch min-w-touch flex-1 rounded-pill px-4 text-label ${
+            class={`${pressable} ${size === SwitchSize.Slim ? 'min-h-9' : 'min-h-touch'} min-w-touch flex-1 rounded-pill px-4 text-label ${
               selected ? 'bg-light-fill text-on-light' : 'text-text hover:bg-glass'
             }`}
           >
