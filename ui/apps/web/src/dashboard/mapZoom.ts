@@ -71,3 +71,43 @@ export function reveal(view: MapView, frame: Frame, px: number, py: number, marg
     at < margin ? margin - at : at > space - margin ? space - margin - at : 0;
   return panBy(current, frame, shift(px, frame.spaceWidth), shift(py, frame.spaceHeight));
 }
+
+/** What a key does to the map. Panning is by direction, so the caller chooses the distance. */
+export type KeyAction =
+  | { type: 'zoom'; factor: number }
+  | { type: 'pan'; x: -1 | 0 | 1; y: -1 | 0 | 1 }
+  | { type: 'fit' };
+
+/** How much one key press zooms by. */
+export const KEY_ZOOM = 1.5;
+
+/**
+ * The keys for the map: plus and minus zoom, 0 fits the whole picture, and the arrows move the view.
+ * Keys with Ctrl, Alt or the Command key are left to the browser, which uses them to zoom the page.
+ */
+export function keyAction(
+  key: string,
+  modifiers: { ctrl?: boolean; alt?: boolean; meta?: boolean } = {},
+): KeyAction | undefined {
+  if (modifiers.ctrl || modifiers.alt || modifiers.meta) return undefined;
+  switch (key) {
+    case '+':
+    case '=':
+      return { type: 'zoom', factor: KEY_ZOOM };
+    case '-':
+    case '_':
+      return { type: 'zoom', factor: 1 / KEY_ZOOM };
+    case '0':
+      return { type: 'fit' };
+    case 'ArrowLeft':
+      return { type: 'pan', x: -1, y: 0 };
+    case 'ArrowRight':
+      return { type: 'pan', x: 1, y: 0 };
+    case 'ArrowUp':
+      return { type: 'pan', x: 0, y: -1 };
+    case 'ArrowDown':
+      return { type: 'pan', x: 0, y: 1 };
+    default:
+      return undefined;
+  }
+}

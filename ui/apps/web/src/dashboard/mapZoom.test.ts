@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { FIT, MAX_SCALE, clampView, isFit, panBy, reveal, zoomAbout, type Frame } from './mapZoom';
+import {
+  FIT,
+  KEY_ZOOM,
+  MAX_SCALE,
+  clampView,
+  isFit,
+  keyAction,
+  panBy,
+  reveal,
+  zoomAbout,
+  type Frame,
+} from './mapZoom';
 
 // A 600 by 400 box with a square picture: it fits at 400 by 400, with 100 px empty each side.
 const frame: Frame = { spaceWidth: 600, spaceHeight: 400, fitWidth: 400, fitHeight: 400 };
@@ -76,5 +87,28 @@ describe('reveal', () => {
   it('leaves the view alone when the spot is already in sight', () => {
     const zoomed = clampView({ scale: 2, x: -100, y: -100 }, frame);
     expect(reveal(zoomed, frame, 300, 200)).toEqual(zoomed);
+  });
+});
+
+describe('keyAction', () => {
+  it('zooms with plus and minus, with or without shift', () => {
+    expect(keyAction('+')).toEqual({ type: 'zoom', factor: KEY_ZOOM });
+    expect(keyAction('=')).toEqual({ type: 'zoom', factor: KEY_ZOOM });
+    expect(keyAction('-')).toEqual({ type: 'zoom', factor: 1 / KEY_ZOOM });
+    expect(keyAction('_')).toEqual({ type: 'zoom', factor: 1 / KEY_ZOOM });
+  });
+
+  it('fits with 0, and pans with the arrows', () => {
+    expect(keyAction('0')).toEqual({ type: 'fit' });
+    expect(keyAction('ArrowLeft')).toEqual({ type: 'pan', x: -1, y: 0 });
+    expect(keyAction('ArrowDown')).toEqual({ type: 'pan', x: 0, y: 1 });
+  });
+
+  it('ignores other keys, and leaves Ctrl, Alt and Command to the browser', () => {
+    expect(keyAction('a')).toBeUndefined();
+    expect(keyAction('Enter')).toBeUndefined();
+    expect(keyAction('+', { ctrl: true })).toBeUndefined();
+    expect(keyAction('-', { meta: true })).toBeUndefined();
+    expect(keyAction('0', { alt: true })).toBeUndefined();
   });
 });
