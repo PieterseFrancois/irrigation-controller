@@ -28,7 +28,7 @@ function Page() {
 
 export function App() {
   return (
-    <AppShell>
+    <AppShell fill={currentRoute.value === Route.Dashboard}>
       <Page />
     </AppShell>
   );

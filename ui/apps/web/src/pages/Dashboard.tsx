@@ -37,7 +37,7 @@ export function Dashboard() {
       />
       <StopAllDialog open={confirmingStopAll} onClose={() => setConfirmingStopAll(false)} />
       <DashboardNotices />
-      <div class="flex flex-col gap-3 md:landscape:grid md:landscape:grid-cols-[1fr_384px] md:landscape:items-start">
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 md:landscape:grid md:landscape:grid-cols-[1fr_384px] md:landscape:items-start">
         {setup ? (
           <SetupChecklist />
         ) : (

@@ -53,7 +53,10 @@ export function ZonesCard({
   const lastStarts = store.lastStarts.data.value;
 
   return (
-    <section class="rounded-lg border border-edge bg-glass p-4" aria-labelledby="zones-heading">
+    <section
+      class="flex min-h-0 flex-col rounded-lg border border-edge bg-glass p-4"
+      aria-labelledby="zones-heading"
+    >
       <h2 id="zones-heading" class="text-subheading">
         Zones
       </h2>
@@ -74,7 +77,7 @@ export function ZonesCard({
       ) : (
         <>
           {setupHidden.value ? null : <SetupCompact onHide={hideSetup} />}
-          <ul class="rounded-md bg-inset">
+          <ul class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-md bg-inset [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]">
             {[...zones]
               .sort((a, b) => a.output - b.output)
               .map((zone) => {
