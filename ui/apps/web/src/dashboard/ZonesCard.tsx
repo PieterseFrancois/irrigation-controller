@@ -121,11 +121,20 @@ export function ZonesCard({
             {showingMap ? 'Site map' : 'Zones'}
           </h2>
           <p class="text-secondary text-text-muted">
-            {showingMap
-              ? mapPresent
-                ? 'Select a zone to start it'
-                : 'Not set up yet'
-              : 'Tap a zone to start it, see its run or its place in the queue'}
+            {showingMap ? (
+              mapPresent ? (
+                'Select a zone to start it'
+              ) : (
+                'Not set up yet'
+              )
+            ) : (
+              <>
+                <span class="md:hidden">Tap a zone to start it</span>
+                <span class="hidden md:inline">
+                  Tap a zone to start it, see its run or its place in the queue
+                </span>
+              </>
+            )}
           </p>
         </div>
         {zones && zones.length > 0 ? (

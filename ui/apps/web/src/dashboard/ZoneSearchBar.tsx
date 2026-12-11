@@ -33,10 +33,12 @@ export function ZoneSearchBar({
           onChange={(value) => (searchQuery.value = value)}
           placeholder={tablet ? 'Find a zone by number or name' : 'Find a zone'}
           label="Search zones"
+          slim={!tablet}
         />
       </div>
       <FilterMenu
         label="Show zones"
+        slim={!tablet}
         value={filter}
         onChange={(value) => (searchFilter.value = value)}
         options={FILTERS.map((f) => ({ value: f, label: f, count: counts[f] }))}

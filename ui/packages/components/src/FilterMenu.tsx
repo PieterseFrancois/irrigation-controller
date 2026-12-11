@@ -16,6 +16,8 @@ export type FilterMenuProps<T extends string> = {
   onChange: (value: T) => void;
   /** Names the menu for screen readers, for example "Show zones". */
   label: string;
+  /** 40 px high, not 44, for a crowded phone screen. */
+  slim?: boolean;
 };
 
 /**
@@ -28,6 +30,7 @@ export function FilterMenu<T extends string>({
   value,
   onChange,
   label,
+  slim = false,
 }: FilterMenuProps<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -88,7 +91,7 @@ export function FilterMenu<T extends string>({
         aria-expanded={open}
         aria-label={`${label}: ${selected?.label ?? ''}, ${selected?.count ?? 0}`}
         onClick={() => setOpen(!open)}
-        class={`${pressable} inline-flex min-h-touch items-center gap-2 rounded-pill bg-light-fill px-4 text-label text-on-light hover:bg-light-fill/90`}
+        class={`${pressable} inline-flex ${slim ? 'min-h-10' : 'min-h-touch'} items-center gap-2 rounded-pill bg-light-fill px-4 text-label text-on-light hover:bg-light-fill/90`}
       >
         <span>{selected?.label}</span>
         <span class="text-caption tabular opacity-80">{selected?.count}</span>
