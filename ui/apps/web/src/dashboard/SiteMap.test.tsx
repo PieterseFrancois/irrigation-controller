@@ -163,6 +163,61 @@ describe('SiteMap', () => {
       expect(onSelect).toHaveBeenCalledTimes(1);
     });
 
+    it('zooms, fits and pans with the keyboard while focus is on a zone', async () => {
+      await show();
+      const zone = host.querySelector('[role="button"]') as SVGElement;
+      const key = (k: string, extra: KeyboardEventInit = {}) =>
+        act(() => {
+          zone.dispatchEvent(
+            new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }),
+          );
+        });
+      const left = () =>
+        Number.parseFloat(host.querySelector<HTMLElement>('img')?.parentElement?.style.left ?? '0');
+      const fitted = pictureWidth();
+
+      await key('+');
+      expect(pictureWidth()).toBeGreaterThan(fitted);
+      await key('+');
+      const zoomed = pictureWidth();
+      const before = left();
+      await key('ArrowLeft');
+      // The view moves left, so the picture moves right, but it cannot leave its edge: it is clamped.
+      expect(left()).toBeGreaterThanOrEqual(before);
+      await key('ArrowRight');
+      expect(left()).toBeLessThan(before + 1);
+      await key('-');
+      expect(pictureWidth()).toBeLessThan(zoomed);
+      await key('0');
+      expect(pictureWidth()).toBeCloseTo(fitted);
+    });
+
+    it('leaves the arrows alone while fitted, and Ctrl plus to the browser', async () => {
+      await show();
+      const zone = host.querySelector('[role="button"]') as SVGElement;
+      const fitted = pictureWidth();
+      const down = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(() => {
+        zone.dispatchEvent(down);
+      });
+      expect(down.defaultPrevented).toBe(false);
+      const ctrlPlus = new KeyboardEvent('keydown', {
+        key: '+',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(() => {
+        zone.dispatchEvent(ctrlPlus);
+      });
+      expect(ctrlPlus.defaultPrevented).toBe(false);
+      expect(pictureWidth()).toBeCloseTo(fitted);
+    });
+
     it('zooms with the wheel', async () => {
       await show();
       const fitted = pictureWidth();

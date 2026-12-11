@@ -23,6 +23,7 @@ import {
   MAX_SCALE,
   clampView,
   isFit,
+  keyAction,
   panBy,
   reveal,
   zoomAbout,
@@ -84,15 +85,20 @@ function Detail({ state, dualSource }: { state: ZoneState; dualSource: boolean }
 const DRAG_PX = 6;
 /** What the zoom buttons multiply by. */
 const STEP = 1.5;
+/** How far an arrow key moves the view, in px. */
+const PAN_PX = 64;
 
 /** A round control on the map with a 44 px target around its smaller look. */
 function MapControl({
   label,
   onClick,
   disabled,
+  shortcut,
   children,
 }: {
   label: string;
+  /** The key that does the same, for a tooltip and for assistive technology. */
+  shortcut: string;
   onClick: () => void;
   disabled?: boolean;
   children: ComponentChildren;
@@ -101,6 +107,8 @@ function MapControl({
     <button
       type="button"
       aria-label={label}
+      aria-keyshortcuts={shortcut}
+      title={`${label} (${shortcut})`}
       disabled={disabled}
       onClick={onClick}
       class="relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-inset text-text-muted before:absolute before:-inset-1.5 before:content-[''] hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-default disabled:opacity-40 disabled:hover:text-text-muted"
@@ -249,6 +257,24 @@ export function SiteMap({
     setView(zoomAbout(live.current, f, factor, f.spaceWidth / 2, f.spaceHeight / 2));
   }
 
+  /** Keys work whenever focus is on the map: on a zone or on one of its buttons. */
+  function onKeyDown(e: KeyboardEvent): void {
+    const action = keyAction(e.key, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
+    if (!action) return;
+    const f = frameRef.current;
+    if (action.type === 'pan') {
+      // Nothing to move while the whole picture is in view, so the arrows stay free.
+      if (isFit(live.current)) return;
+      e.preventDefault();
+      // The view moves the way the key points, so the picture moves the other way.
+      setView(panBy(live.current, f, -action.x * PAN_PX, -action.y * PAN_PX));
+      return;
+    }
+    e.preventDefault();
+    if (action.type === 'fit') setView(FIT);
+    else zoomBy(action.factor);
+  }
+
   const current = clampView(view, frame);
   const size = { width: fit.width * current.scale, height: fit.height * current.scale };
   const dualSource = store.settings.data.value?.dualSource ?? false;
@@ -278,6 +304,7 @@ export function SiteMap({
         e.currentTarget.scrollTop = 0;
         e.currentTarget.scrollLeft = 0;
       }}
+      onKeyDown={onKeyDown}
       onClickCapture={(e) => {
         if (swallowClick.current) {
           e.stopPropagation();
@@ -423,16 +450,23 @@ export function SiteMap({
           >
             <MapControl
               label="Zoom in"
+              shortcut="+"
               onClick={() => zoomBy(STEP)}
               disabled={current.scale >= MAX_SCALE - 1e-6}
             >
               <ZoomIn size={18} aria-hidden />
             </MapControl>
-            <MapControl label="Zoom out" onClick={() => zoomBy(1 / STEP)} disabled={isFit(current)}>
+            <MapControl
+              label="Zoom out"
+              shortcut="-"
+              onClick={() => zoomBy(1 / STEP)}
+              disabled={isFit(current)}
+            >
               <ZoomOut size={18} aria-hidden />
             </MapControl>
             <MapControl
               label="Fit the whole map in view"
+              shortcut="0"
               onClick={() => setView(FIT)}
               disabled={isFit(current)}
             >
