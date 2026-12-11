@@ -73,7 +73,11 @@ export function ZonePanel({
 }) {
   const subtitle = useAllowedWater(zone);
   return (
-    <aside aria-label={zone.name} class="rounded-lg border border-edge bg-green-shadow p-4">
+    <aside
+      aria-label={zone.name}
+      // The page is as tall as the screen, so a panel taller than its space scrolls inside itself.
+      class="min-h-0 overflow-y-auto rounded-lg border border-edge bg-green-shadow p-4 [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
+    >
       {notice}
       <div class="mb-4 flex items-center gap-3">
         <ZoneTile output={zone.output} />
