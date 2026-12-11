@@ -19,7 +19,13 @@ function createController(): ControllerAdapter {
   if (!usingMock) return new DeviceAdapter();
   // `?mock=empty` is a controller on its first run, to see the setup screens.
   const empty = new URLSearchParams(window.location.search).get('mock') === 'empty';
-  const mock = new MockController({ latencyMs: 150, seed: empty ? 'SourcesOnly' : true });
+  const mock = new MockController({
+    latencyMs: 150,
+    seed: empty ? 'SourcesOnly' : true,
+    // A long list, so search and filters have something to find. More outputs than the dev board.
+    demoZones: 17,
+    limits: { outputCount: 24 },
+  });
   mock.start();
   if (!empty) void seedDemo(mock);
   devMock = mock;

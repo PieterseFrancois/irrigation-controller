@@ -717,3 +717,20 @@ describe('the site map', () => {
     expect(map.layout.zones).toEqual([]);
   });
 });
+
+describe('a long demo list', () => {
+  it('makes as many example zones as asked for, each on its own output', async () => {
+    const big = new MockController({
+      now: () => now,
+      demoZones: 17,
+      limits: { outputCount: 24 },
+    });
+    const zones = await big.zones();
+    expect(zones).toHaveLength(17);
+    expect(new Set(zones.map((z) => z.output)).size).toBe(17);
+  });
+
+  it('makes 8 by default', async () => {
+    expect(await new MockController({ now: () => now }).zones()).toHaveLength(8);
+  });
+});

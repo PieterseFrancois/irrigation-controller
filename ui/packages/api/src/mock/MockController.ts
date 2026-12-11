@@ -66,6 +66,8 @@ export type MockOptions = {
    * no zones, schedules or runs. False is completely empty.
    */
   seed?: boolean | 'SourcesOnly';
+  /** How many example zones the full seed makes, 8 to 17. Default 8. */
+  demoZones?: number;
   /** Seconds a bypass stays armed. Default 60 (a firmware setting on the device). */
   bypassTimeoutSec?: number;
 };
@@ -170,7 +172,7 @@ export class MockController implements ControllerAdapter {
     };
     this.bootedAt = this.now();
     const seed = options.seed ?? true;
-    if (seed) this.seed(seed === 'SourcesOnly');
+    if (seed) this.seed(seed === 'SourcesOnly', options.demoZones ?? 8);
   }
 
   /** Start the one second timer that completes runs and expires the bypass. */
@@ -1073,7 +1075,7 @@ export class MockController implements ControllerAdapter {
 
   // ---- Example data ----
 
-  private seed(sourcesOnly: boolean): void {
+  private seed(sourcesOnly: boolean, demoZones: number): void {
     this.sourceList = [
       {
         id: 1,
@@ -1106,17 +1108,28 @@ export class MockController implements ControllerAdapter {
       'Fruit trees',
       'Greenhouse',
       'Side border',
+      'Orchard south',
+      'Pond edge',
+      'Veg bed A',
+      'Veg bed B',
+      'Herb spiral',
+      'Rose bed',
+      'Succulents',
+      'Patio pots',
+      'Compost corner',
     ];
-    this.zoneList = names.map((name, i) => ({
-      id: this.nextZoneId++,
-      output: i + 3,
-      name,
-      allowedWater:
-        name === 'Veg beds' || name === 'Herbs'
-          ? AllowedWater.FirstSourceOnly
-          : AllowedWater.Either,
-      rev: 1,
-    }));
+    this.zoneList = names
+      .slice(0, Math.min(Math.max(demoZones, 8), names.length))
+      .map((name, i) => ({
+        id: this.nextZoneId++,
+        output: i + 3,
+        name,
+        allowedWater:
+          name.startsWith('Veg bed') || name.startsWith('Herb')
+            ? AllowedWater.FirstSourceOnly
+            : AllowedWater.Either,
+        rev: 1,
+      }));
     this.mapState = { present: true, rev: 1, layout: demoLayout() };
     this.scheduleList = [
       {
