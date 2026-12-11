@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { ComponentChildren } from 'preact';
 import { ChevronDown, Circle, Hourglass, Square } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SourceChip, SourceIcon } from '@irrigation/components';
@@ -113,7 +114,7 @@ function WaitingNote() {
  * On a phone it sits above the tab bar. Drag its handle up to open it and down to close it, or tap
  * the summary line. From tablet width up it is a card beside the zones, always open.
  */
-export function StatusPanel() {
+export function StatusPanel({ notice }: { notice?: ComponentChildren }) {
   const tablet = useIsTablet();
   const [expanded, setExpanded] = useState(false);
   /** While a finger is dragging: the height shown now. Otherwise null. */
@@ -192,6 +193,8 @@ export function StatusPanel() {
         class="fixed inset-x-0 bottom-[calc(69px+env(safe-area-inset-bottom))] z-10 rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-0 pb-3 md:static md:rounded-lg md:border md:p-4 md:landscape:self-stretch"
       >
         <div class="mx-auto flex max-w-[880px] flex-col md:h-full md:max-w-none">
+          {/* Something that belongs at the top of the card, such as the next schedule. */}
+          {notice}
           {/* The handle. Drag it up or down. A tap on it opens or closes the panel too. */}
           <div
             aria-hidden

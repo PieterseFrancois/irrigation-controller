@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { X } from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
 import type { Zone } from '@irrigation/api';
 import { Sheet } from '@irrigation/components';
 import { store } from '../store';
@@ -60,10 +61,20 @@ export function ZoneSheet({ zone, onClose }: { zone: Zone | null; onClose: () =>
  * In portrait it sits below the list instead, and the list shrinks to make room. Tapping another
  * zone switches it to that zone. Closing it, or finishing, brings the status back.
  */
-export function ZonePanel({ zone, onClose }: { zone: Zone; onClose: () => void }) {
+export function ZonePanel({
+  zone,
+  onClose,
+  notice,
+}: {
+  zone: Zone;
+  onClose: () => void;
+  /** Something that belongs at the top of the card, such as the next schedule. */
+  notice?: ComponentChildren;
+}) {
   const subtitle = useAllowedWater(zone);
   return (
     <aside aria-label={zone.name} class="rounded-lg border border-edge bg-green-shadow p-4">
+      {notice}
       <div class="mb-4 flex items-center gap-3">
         <ZoneTile output={zone.output} />
         <div class="min-w-0 flex-1">
