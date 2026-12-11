@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: MIT
 import { Hourglass } from 'lucide-preact';
-import { SegmentedSwitch, SourceChip, SwitchSize, ZoneRow } from '@irrigation/components';
+import {
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  SegmentedSwitch,
+  SourceChip,
+  SwitchSize,
+  ZoneRow,
+} from '@irrigation/components';
+import { useIsTablet } from '../lib/media';
 import { useScrollFade } from '../lib/scrollFade';
+import { useTwoColumns } from '../lib/useTwoColumns';
 import { LoadStatus, remainingSec, store } from '../store';
 import { MapLegend } from './MapLegend';
 import { MapView, chooseView, chosenView, currentView } from './mapView';
 import { NoMap } from './NoMap';
 import { SetupCompact } from './SetupChecklist';
+import { ZoneSearchBar } from './ZoneSearchBar';
+import { clearSearch, searchFilter, searchQuery } from './zoneSearchState';
+import { effectiveFilter, filterCounts, showSearch, visibleZones } from './zoneFilter';
 import { SiteMap } from './SiteMap';
 import { hideSetup, setupHidden } from './setupState';
 import {
@@ -71,9 +84,31 @@ export function ZonesCard({
   const sources = store.sourcesById.value;
   const lastStarts = store.lastStarts.data.value;
   const fade = useScrollFade<HTMLUListElement>();
+  const tablet = useIsTablet();
   const mapPresent = store.siteMap.data.value?.present ?? false;
   const view = currentView(chosenView.value, mapPresent);
   const showingMap = view === MapView.Map;
+  // Search and filters narrow the list only. The map always shows every placed zone.
+  const searching = showSearch(
+    store.settings.data.value?.searchAndFilters ?? 'Auto',
+    zones?.length ?? 0,
+  );
+  const shown = !zones
+    ? []
+    : searching
+      ? visibleZones(
+          zones,
+          searchQuery.value,
+          effectiveFilter(
+            searchFilter.value,
+            filterCounts(zones, searchQuery.value, running, queue),
+          ),
+          running,
+          queue,
+        )
+      : [...zones].sort((a, b) => a.output - b.output);
+
+  const twoColumns = useTwoColumns(fade.ref, shown.length, tablet && !showingMap);
 
   return (
     <section
@@ -133,54 +168,62 @@ export function ZonesCard({
       ) : (
         <>
           {setupHidden.value ? null : <SetupCompact onHide={hideSetup} />}
+          {searching ? <ZoneSearchBar zones={zones} running={running} queue={queue} /> : null}
           <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-inset">
             <ul
               ref={fade.ref}
               onScroll={fade.onScroll}
-              style={fade.style}
-              class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
+              // From tablet width the zones run down the first column, then the second. The row
+              // count is half the zones, rounded up.
+              style={{ ...fade.style, '--rows': Math.max(1, Math.ceil(shown.length / 2)) }}
+              class={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin] ${twoColumns ? 'grid grid-flow-col grid-cols-2 grid-rows-[repeat(var(--rows),auto)] content-start gap-x-2' : ''}`}
             >
-              {[...zones]
-                .sort((a, b) => a.output - b.output)
-                .map((zone) => {
-                  const state = zoneState(zone, running, queue);
-                  return (
-                    <li
-                      key={zone.id}
-                      aria-current={zone.id === selectedZoneId ? 'true' : undefined}
-                      class={`border-t border-edge first:border-t-0 ${zone.id === selectedZoneId ? 'bg-glass' : ''}`}
-                    >
-                      <ZoneRow
-                        output={zone.output}
-                        name={zone.name}
-                        onClick={() => onSelect(zone)}
-                        caption={zoneCaption(
-                          zone,
-                          state,
-                          sources,
-                          dualSource,
-                          lastStarts?.get(zone.id),
-                        )}
-                        trailing={
-                          <Trailing
-                            state={state}
-                            runSource={
-                              dualSource && state.kind === ZoneStateKind.Running
-                                ? sources.get(state.item.sourceId)
-                                : undefined
-                            }
-                            mark={zoneSourceMark(
-                              zone,
-                              sources,
-                              dualSource,
-                              lastStarts?.get(zone.id),
-                            )}
-                          />
-                        }
-                      />
-                    </li>
-                  );
-                })}
+              {shown.length === 0 ? (
+                <li class="flex flex-col items-center gap-3 px-4 py-8 text-center md:col-span-2">
+                  <p class="text-body text-text-muted">No zones match.</p>
+                  <Button
+                    variant={ButtonVariant.Ghost}
+                    size={ButtonSize.Slim}
+                    onClick={clearSearch}
+                  >
+                    Clear search
+                  </Button>
+                </li>
+              ) : null}
+              {shown.map((zone) => {
+                const state = zoneState(zone, running, queue);
+                return (
+                  <li
+                    key={zone.id}
+                    aria-current={zone.id === selectedZoneId ? 'true' : undefined}
+                    class={`border-b border-edge last:border-b-0 ${zone.id === selectedZoneId ? 'bg-glass' : ''}`}
+                  >
+                    <ZoneRow
+                      output={zone.output}
+                      name={zone.name}
+                      onClick={() => onSelect(zone)}
+                      caption={zoneCaption(
+                        zone,
+                        state,
+                        sources,
+                        dualSource,
+                        lastStarts?.get(zone.id),
+                      )}
+                      trailing={
+                        <Trailing
+                          state={state}
+                          runSource={
+                            dualSource && state.kind === ZoneStateKind.Running
+                              ? sources.get(state.item.sourceId)
+                              : undefined
+                          }
+                          mark={zoneSourceMark(zone, sources, dualSource, lastStarts?.get(zone.id))}
+                        />
+                      }
+                    />
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </>
