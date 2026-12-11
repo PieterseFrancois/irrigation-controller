@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { Hourglass } from 'lucide-preact';
-import { SourceChip, ZoneRow } from '@irrigation/components';
+import { SegmentedSwitch, SourceChip, SwitchSize, ZoneRow } from '@irrigation/components';
 import { useScrollFade } from '../lib/scrollFade';
 import { LoadStatus, remainingSec, store } from '../store';
+import { MapLegend } from './MapLegend';
+import { MapView, chooseView, chosenView, currentView } from './mapView';
+import { NoMap } from './NoMap';
 import { SetupCompact } from './SetupChecklist';
+import { SiteMap } from './SiteMap';
 import { hideSetup, setupHidden } from './setupState';
 import {
   ZoneStateKind,
@@ -53,18 +57,41 @@ export function ZonesCard({
   const sources = store.sourcesById.value;
   const lastStarts = store.lastStarts.data.value;
   const fade = useScrollFade<HTMLUListElement>();
+  const mapPresent = store.siteMap.data.value?.present ?? false;
+  const view = currentView(chosenView.value, mapPresent);
+  const showingMap = view === MapView.Map;
 
   return (
     <section
-      class="flex min-h-0 flex-col rounded-lg border border-edge bg-glass p-4"
+      class="flex min-h-0 flex-1 flex-col rounded-lg border border-edge bg-glass p-4"
       aria-labelledby="zones-heading"
     >
-      <h2 id="zones-heading" class="text-subheading">
-        Zones
-      </h2>
-      <p class="mb-3 text-secondary text-text-muted">
-        Tap a zone to start it, see its run or its place in the queue
-      </p>
+      <div class="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h2 id="zones-heading" class="text-subheading">
+            {showingMap ? 'Site map' : 'Zones'}
+          </h2>
+          <p class="text-secondary text-text-muted">
+            {showingMap
+              ? mapPresent
+                ? 'Select a zone to start it'
+                : 'Not set up yet'
+              : 'Tap a zone to start it, see its run or its place in the queue'}
+          </p>
+        </div>
+        {zones && zones.length > 0 ? (
+          <SegmentedSwitch
+            label="Zone view"
+            size={SwitchSize.Slim}
+            value={view}
+            onChange={chooseView}
+            options={[
+              { value: MapView.Map, label: 'Map' },
+              { value: MapView.List, label: 'List' },
+            ]}
+          />
+        ) : null}
+      </div>
 
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">
@@ -76,6 +103,19 @@ export function ZonesCard({
         <p class="py-6 text-center text-body text-text-muted">
           No zones are set up yet. Add them in Settings.
         </p>
+      ) : showingMap ? (
+        mapPresent ? (
+          // The map is laid out inside this box, not by it, so it can measure the room it has.
+          // The key sits on the box, so it takes no room of its own.
+          <div class="relative min-h-0 flex-1 rounded-md bg-inset">
+            <div class="absolute inset-1.5">
+              <SiteMap onSelect={onSelect} selectedZoneId={selectedZoneId} />
+            </div>
+            <MapLegend />
+          </div>
+        ) : (
+          <NoMap />
+        )
       ) : (
         <>
           {setupHidden.value ? null : <SetupCompact onHide={hideSetup} />}

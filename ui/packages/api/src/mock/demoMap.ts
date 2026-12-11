@@ -15,7 +15,7 @@ function box(zoneId: number, x: number, y: number, w: number, h: number): MapZon
 /** The demo garden: the first eight zones of the mock's seed, in zone id order. */
 export function demoLayout(): MapLayout {
   return {
-    aspect: 4 / 3,
+    aspect: 1,
     zones: [
       box(1, 0.06, 0.06, 0.38, 0.28),
       box(2, 0.5, 0.06, 0.44, 0.28),
@@ -39,16 +39,16 @@ export function demoLayout(): MapLayout {
   };
 }
 
-/** A made-up garden picture for the demo: lawn, a house and a path. A real one is uploaded later. */
+/** A made-up square garden picture (square is the editor's default crop) for the demo: lawn, a house and a path. A real one is uploaded later. */
 export const DEMO_MAP_IMAGE =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">' +
-      '<rect width="400" height="300" fill="#35603f"/>' +
-      '<rect x="150" y="120" width="90" height="48" fill="#6f7a73"/>' +
-      '<path d="M150 120 L195 96 L240 120 Z" fill="#7d867f"/>' +
-      '<path d="M0 205 C120 190 260 215 400 200" stroke="#a89f7e" stroke-width="12" fill="none"/>' +
-      '<circle cx="355" cy="150" r="16" fill="#27492f"/>' +
-      '<circle cx="48" cy="140" r="14" fill="#27492f"/>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">' +
+      '<rect width="400" height="400" fill="#35603f"/>' +
+      '<rect x="150" y="160" width="90" height="64" fill="#6f7a73"/>' +
+      '<path d="M150 160 L195 128 L240 160 Z" fill="#7d867f"/>' +
+      '<path d="M0 273 C120 253 260 287 400 267" stroke="#a89f7e" stroke-width="12" fill="none"/>' +
+      '<circle cx="355" cy="200" r="16" fill="#27492f"/>' +
+      '<circle cx="48" cy="187" r="14" fill="#27492f"/>' +
       '</svg>',
   );

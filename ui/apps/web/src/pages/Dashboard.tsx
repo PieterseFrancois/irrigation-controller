@@ -2,7 +2,7 @@
 import { Square } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import type { Zone } from '@irrigation/api';
-import { Button, ButtonVariant } from '@irrigation/components';
+import { Button, ButtonSize, ButtonVariant } from '@irrigation/components';
 import { useIsTablet } from '../lib/media';
 import { PageHeader } from '../layout/PageHeader';
 import { StatusPanel } from '../dashboard/StatusPanel';
@@ -27,6 +27,7 @@ export function Dashboard() {
         action={
           <Button
             variant={ButtonVariant.Stop}
+            size={tablet ? ButtonSize.Normal : ButtonSize.Slim}
             icon={Square}
             disabled={setup}
             onClick={() => setConfirmingStopAll(true)}
