@@ -12,6 +12,7 @@ import type {
   RunningItem,
   Schedule,
   Settings,
+  SiteMap,
   Source,
   SourceStatus,
   Zone,
@@ -51,6 +52,8 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   const sources = createResource<Source[]>(() => controller.sources());
   const settings = createResource<Settings>(() => controller.settings());
   const schedules = createResource<Schedule[]>(() => controller.schedules());
+  /** Where the zones sit on the site map. The picture is loaded by the browser from its own address. */
+  const siteMap = createResource<SiteMap>(() => controller.siteMap());
 
   // Live state
   const running = createResource<RunningItem[]>(() => controller.running());
@@ -72,6 +75,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     sources,
     settings,
     schedules,
+    siteMap,
     running,
     queue,
     bypass,
@@ -124,6 +128,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
         void nextSchedule.refresh();
         break;
       case 'Map':
+        void siteMap.refresh();
         break;
     }
   }
@@ -209,6 +214,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     sources,
     settings,
     schedules,
+    siteMap,
     running,
     queue,
     bypass,

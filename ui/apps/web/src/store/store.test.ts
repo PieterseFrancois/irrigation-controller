@@ -147,6 +147,18 @@ describe('live events', () => {
     await vi.waitFor(() => expect(store.nextSchedule.data.value).toBeNull());
   });
 
+  it('loads the site map and fetches it again when it changes', async () => {
+    const stream = manualStream();
+    const store = connect();
+    stream.send({ type: 'hello', now: START });
+    await vi.waitFor(() => expect(store.siteMap.data.value?.present).toBe(true));
+    expect(store.siteMap.data.value?.layout.zones.length).toBeGreaterThan(0);
+
+    const refetch = vi.spyOn(mock, 'siteMap');
+    stream.send({ type: 'config', resource: 'Map', rev: 2 });
+    await vi.waitFor(() => expect(refetch).toHaveBeenCalledTimes(1));
+  });
+
   it('adds, replaces and clears alerts', async () => {
     const stream = manualStream();
     const store = connect();
