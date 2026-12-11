@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // SPDX-License-Identifier: MIT
 import { render } from 'preact';
+import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AllowedWater, MapShape, type SiteMap as SiteMapData, type Zone } from '@irrigation/api';
 
@@ -95,9 +96,82 @@ describe('SiteMap', () => {
     expect(pressed).toEqual(['false', 'true']);
   });
 
-  it('draws nothing when there is no map', () => {
+  it('draws no zones and no controls when there is no map', () => {
     showMap({ present: false, rev: 0, layout: { aspect: 1, zones: [] } });
     render(<SiteMap onSelect={() => {}} />, host);
-    expect(host.innerHTML).toBe('');
+    expect(host.querySelectorAll('[role="button"]')).toHaveLength(0);
+    expect(host.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  describe('zoom', () => {
+    const pictureWidth = () =>
+      Number.parseFloat(host.querySelector<HTMLElement>('img')?.parentElement?.style.width ?? '0');
+    const control = (label: string) =>
+      host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    /** Render, then let the effects measure the room. */
+    const show = async () => {
+      await act(() => render(<SiteMap onSelect={() => {}} />, host));
+    };
+    const press = async (label: string) => {
+      await act(() => control(label)?.click());
+    };
+
+    it('starts fitted, so zooming out and fitting are not offered yet', async () => {
+      await show();
+      expect(control('Zoom out')?.disabled).toBe(true);
+      expect(control('Fit the whole map in view')?.disabled).toBe(true);
+      expect(control('Zoom in')?.disabled).toBe(false);
+      // The room is 600 by 400 and the picture is 1.5 times as wide as tall: it fits at 600 by 400.
+      expect(pictureWidth()).toBeCloseTo(600);
+    });
+
+    it('zooms in with the button, and fits again', async () => {
+      await show();
+      const fitted = pictureWidth();
+      await press('Zoom in');
+      expect(pictureWidth()).toBeGreaterThan(fitted);
+      expect(control('Fit the whole map in view')?.disabled).toBe(false);
+      await press('Fit the whole map in view');
+      expect(pictureWidth()).toBeCloseTo(fitted);
+    });
+
+    it('does not open a zone when a drag ends on it, but does for a plain tap', async () => {
+      const onSelect = vi.fn();
+      await act(() => render(<SiteMap onSelect={onSelect} />, host));
+      await press('Zoom in');
+      const root = host.firstElementChild as HTMLElement;
+      const zone = host.querySelector('[role="button"]') as SVGElement;
+      const fire = (type: string, x: number, y: number) =>
+        root.dispatchEvent(
+          new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }),
+        );
+
+      await act(() => {
+        fire('pointerdown', 200, 200);
+        fire('pointermove', 260, 230);
+        fire('pointerup', 260, 230);
+        zone.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      await new Promise((r) => setTimeout(r, 5));
+      await act(() => {
+        fire('pointerdown', 200, 200);
+        fire('pointerup', 200, 200);
+        zone.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+      expect(onSelect).toHaveBeenCalledTimes(1);
+    });
+
+    it('zooms with the wheel', async () => {
+      await show();
+      const fitted = pictureWidth();
+      await act(() => {
+        host.firstElementChild?.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: -300, clientX: 100, clientY: 100, cancelable: true }),
+        );
+      });
+      expect(pictureWidth()).toBeGreaterThan(fitted);
+    });
   });
 });
