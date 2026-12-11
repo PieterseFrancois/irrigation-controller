@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Hourglass } from 'lucide-preact';
 import { SourceChip, ZoneRow } from '@irrigation/components';
+import { useScrollFade } from '../lib/scrollFade';
 import { LoadStatus, remainingSec, store } from '../store';
 import { SetupCompact } from './SetupChecklist';
 import { hideSetup, setupHidden } from './setupState';
@@ -51,6 +52,7 @@ export function ZonesCard({
   const dualSource = store.settings.data.value?.dualSource ?? false;
   const sources = store.sourcesById.value;
   const lastStarts = store.lastStarts.data.value;
+  const fade = useScrollFade<HTMLUListElement>();
 
   return (
     <section
@@ -77,39 +79,51 @@ export function ZonesCard({
       ) : (
         <>
           {setupHidden.value ? null : <SetupCompact onHide={hideSetup} />}
-          <ul class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto rounded-md bg-inset [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]">
-            {[...zones]
-              .sort((a, b) => a.output - b.output)
-              .map((zone) => {
-                const state = zoneState(zone, running, queue);
-                return (
-                  <li
-                    key={zone.id}
-                    aria-current={zone.id === selectedZoneId ? 'true' : undefined}
-                    class={`border-t border-edge first:border-t-0 ${zone.id === selectedZoneId ? 'bg-glass' : ''}`}
-                  >
-                    <ZoneRow
-                      output={zone.output}
-                      name={zone.name}
-                      onClick={() => onSelect(zone)}
-                      caption={zoneCaption(
-                        zone,
-                        state,
-                        sources,
-                        dualSource,
-                        lastStarts?.get(zone.id),
-                      )}
-                      trailing={
-                        <Trailing
-                          state={state}
-                          mark={zoneSourceMark(zone, sources, dualSource, lastStarts?.get(zone.id))}
-                        />
-                      }
-                    />
-                  </li>
-                );
-              })}
-          </ul>
+          <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-inset">
+            <ul
+              ref={fade.ref}
+              onScroll={fade.onScroll}
+              style={fade.style}
+              class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
+            >
+              {[...zones]
+                .sort((a, b) => a.output - b.output)
+                .map((zone) => {
+                  const state = zoneState(zone, running, queue);
+                  return (
+                    <li
+                      key={zone.id}
+                      aria-current={zone.id === selectedZoneId ? 'true' : undefined}
+                      class={`border-t border-edge first:border-t-0 ${zone.id === selectedZoneId ? 'bg-glass' : ''}`}
+                    >
+                      <ZoneRow
+                        output={zone.output}
+                        name={zone.name}
+                        onClick={() => onSelect(zone)}
+                        caption={zoneCaption(
+                          zone,
+                          state,
+                          sources,
+                          dualSource,
+                          lastStarts?.get(zone.id),
+                        )}
+                        trailing={
+                          <Trailing
+                            state={state}
+                            mark={zoneSourceMark(
+                              zone,
+                              sources,
+                              dualSource,
+                              lastStarts?.get(zone.id),
+                            )}
+                          />
+                        }
+                      />
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
         </>
       )}
     </section>
