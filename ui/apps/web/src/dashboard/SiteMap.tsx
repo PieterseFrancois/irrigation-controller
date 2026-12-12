@@ -311,7 +311,7 @@ export function SiteMap({
           e.preventDefault();
         }
       }}
-      class="relative size-full touch-none overflow-hidden"
+      class="relative size-full touch-none overflow-hidden select-none"
     >
       {map?.present ? (
         <>
