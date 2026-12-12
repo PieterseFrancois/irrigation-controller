@@ -18,3 +18,4 @@ export * from './FilterMenu';
 export * from './SearchField';
 export * from './SettingsList';
 export * from './Toggle';
+export * from './TextField';
