@@ -25,3 +25,23 @@ export function describeError(error: unknown): string {
   }
   return 'Could not reach the controller.';
 }
+
+/** The outputs a new zone could use, lowest first. */
+export function freeOutputs(outputs: OutputInfo[]): number[] {
+  return outputs
+    .filter((o) => o.use === OutputUse.Free)
+    .map((o) => o.output)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * A free output lower than one a zone already uses: a number that was skipped, such as 7 when
+ * zones use 5, 6 and 8. Used to tell the person skipped numbers are fine. Undefined when none.
+ */
+export function skippedOutputExample(outputs: OutputInfo[]): number | undefined {
+  const highestUsed = Math.max(
+    0,
+    ...outputs.filter((o) => o.use === OutputUse.Zone).map((o) => o.output),
+  );
+  return freeOutputs(outputs).find((n) => n < highestUsed);
+}

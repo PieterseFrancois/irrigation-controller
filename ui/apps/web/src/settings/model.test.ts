@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 import { ApiError, ErrorCode, OutputUse, type OutputInfo } from '@irrigation/api';
-import { describeError, zoneOutputLabel, zoneOutputSummary } from './model';
+import {
+  describeError,
+  freeOutputs,
+  skippedOutputExample,
+  zoneOutputLabel,
+  zoneOutputSummary,
+} from './model';
 
 const outputs: OutputInfo[] = [
   { output: 1, use: OutputUse.Source, refId: 1 },
@@ -37,5 +43,22 @@ describe('describeError', () => {
 
   it('says the controller cannot be reached for anything else', () => {
     expect(describeError(new TypeError('Failed to fetch'))).toBe('Could not reach the controller.');
+  });
+});
+
+describe('freeOutputs and skippedOutputExample', () => {
+  it('lists the free outputs, lowest first', () => {
+    expect(freeOutputs([...outputs].reverse())).toEqual([5, 6, 7]);
+  });
+
+  it('names a skipped number only when a free one is below a used one', () => {
+    expect(skippedOutputExample(outputs)).toBeUndefined();
+    const gap: OutputInfo[] = [
+      { output: 5, use: OutputUse.Zone },
+      { output: 6, use: OutputUse.Free },
+      { output: 7, use: OutputUse.Zone },
+      { output: 8, use: OutputUse.Free },
+    ];
+    expect(skippedOutputExample(gap)).toBe(6);
   });
 });
