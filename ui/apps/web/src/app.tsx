@@ -4,6 +4,7 @@ import { Route, currentRoute } from './lib/router';
 import { Dashboard } from './pages/Dashboard';
 import { Gallery } from './pages/Gallery';
 import { Placeholder } from './pages/Placeholder';
+import { Settings } from './pages/Settings';
 
 function Page() {
   switch (currentRoute.value) {
@@ -12,12 +13,7 @@ function Page() {
     case Route.History:
       return <Placeholder title="History" note="Zones and runs, the water card and totals." />;
     case Route.Settings:
-      return (
-        <Placeholder
-          title="Settings"
-          note="Zones, water sources, watering limits, site map and controller."
-        />
-      );
+      return <Settings />;
     case Route.Components:
       if (import.meta.env.DEV) return <Gallery />;
       return <Placeholder title="Not found" note="There is no such page." />;
