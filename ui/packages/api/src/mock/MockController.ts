@@ -54,6 +54,9 @@ import {
 } from '../types';
 import { DEMO_MAP_IMAGE, demoLayout } from './demoMap';
 
+/** Search and filters switch on by themselves when the zones first go above this many. */
+export const AUTO_SEARCH_ABOVE_ZONES = 10;
+
 export type MockOptions = {
   /** Unix seconds. Inject a fake clock in tests. */
   now?: () => number;
@@ -137,7 +140,7 @@ export class MockController implements ControllerAdapter {
     oneSourceAtATime: true,
     maxZonesAtOnce: 2,
     nextRunReminderMin: 15,
-    searchAndFilters: 'Auto',
+    searchAndFilters: false,
     rev: 1,
   };
   private runningList: RunningRec[] = [];
@@ -304,8 +307,20 @@ export class MockController implements ControllerAdapter {
       };
       this.zoneList.push(zone);
       this.emit({ type: 'config', resource: 'Zones', rev: zone.rev });
+      this.watchZoneCount();
       return zone;
     });
+
+  /**
+   * Turns search and filters on by itself the moment the zones first go above ten. It is a
+   * watcher, not a mode: afterwards the person can switch it off, and more zones do not switch it
+   * back on. Removing zones never switches it off.
+   */
+  private watchZoneCount(): void {
+    if (this.zoneList.length !== AUTO_SEARCH_ABOVE_ZONES + 1 || this.cfg.searchAndFilters) return;
+    this.cfg = { ...this.cfg, searchAndFilters: true, rev: this.cfg.rev + 1 };
+    this.emit({ type: 'config', resource: 'Settings', rev: this.cfg.rev });
+  }
 
   updateZone = (zoneId: number, patch: ZoneUpdate, rev?: number) =>
     this.respond((): Zone => {
@@ -1131,6 +1146,7 @@ export class MockController implements ControllerAdapter {
         rev: 1,
       }));
     this.mapState = { present: true, rev: 1, layout: demoLayout() };
+    if (this.zoneList.length > AUTO_SEARCH_ABOVE_ZONES) this.cfg.searchAndFilters = true;
     this.scheduleList = [
       {
         id: this.nextScheduleId++,

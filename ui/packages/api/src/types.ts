@@ -134,14 +134,16 @@ export type Zone = {
 
 export type OutputInfo = { output: number; use: OutputUse; refId?: number };
 
-export type SearchAndFilters = boolean | 'Auto';
-
 export type Settings = {
   dualSource: boolean;
   oneSourceAtATime: boolean;
   maxZonesAtOnce: number;
   nextRunReminderMin: 0 | 5 | 15 | 30 | 60;
-  searchAndFilters: SearchAndFilters;
+  /**
+   * Whether the zone list has a search box and filter. The controller turns it on by itself when
+   * the number of zones first goes above 10. After that it is only ever changed by the person.
+   */
+  searchAndFilters: boolean;
   rev: number;
 };
 

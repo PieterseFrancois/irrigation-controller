@@ -7,7 +7,6 @@ import {
   filterCounts,
   matchesSearch,
   normalise,
-  showSearch,
   visibleZones,
 } from './zoneFilter';
 
@@ -29,18 +28,6 @@ const zones = [
 
 const running = [{ zoneId: 1 }, { zoneId: 17 }] as RunningItem[];
 const queue = [{ zoneId: 10 }] as QueueItem[];
-
-describe('showSearch', () => {
-  it('on Auto appears only above 10 zones', () => {
-    expect(showSearch('Auto', 10)).toBe(false);
-    expect(showSearch('Auto', 11)).toBe(true);
-  });
-
-  it('can be forced on or off', () => {
-    expect(showSearch(true, 3)).toBe(true);
-    expect(showSearch(false, 30)).toBe(false);
-  });
-});
 
 describe('normalise', () => {
   it('ignores case, accents and extra spaces', () => {

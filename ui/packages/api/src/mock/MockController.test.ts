@@ -734,3 +734,45 @@ describe('a long demo list', () => {
     expect(await new MockController({ now: () => now }).zones()).toHaveLength(8);
   });
 });
+
+describe('search and filters', () => {
+  const add = (mock: MockController, output: number) =>
+    mock.createZone({ output, name: `Zone ${output}`, allowedWater: AllowedWater.Either });
+
+  it('is off with a few zones', async () => {
+    const mock = new MockController({ now: () => now });
+    expect((await mock.settings()).searchAndFilters).toBe(false);
+  });
+
+  it('turns itself on the moment the zones go above ten, and announces it', async () => {
+    const mock = new MockController({ now: () => now, limits: { outputCount: 24 } });
+    const events: unknown[] = [];
+    mock.events((e) => events.push(e));
+    await add(mock, 11);
+    await add(mock, 12);
+    await add(mock, 13); // the 11th zone
+    expect((await mock.settings()).searchAndFilters).toBe(true);
+    expect(events).toContainEqual({ type: 'config', resource: 'Settings', rev: 2 });
+  });
+
+  it('stays off once the person has switched it off, whatever is added or removed', async () => {
+    const mock = new MockController({ now: () => now, limits: { outputCount: 24 } });
+    for (const output of [11, 12, 13]) await add(mock, output);
+    await mock.updateSettings({ searchAndFilters: false });
+    await add(mock, 14);
+    await add(mock, 15);
+    expect((await mock.settings()).searchAndFilters).toBe(false);
+    await mock.updateSettings({ searchAndFilters: true });
+    await mock.deleteZone(1);
+    expect((await mock.settings()).searchAndFilters).toBe(true);
+  });
+
+  it('starts on when the demo already has more than ten zones', async () => {
+    const mock = new MockController({
+      now: () => now,
+      demoZones: 17,
+      limits: { outputCount: 24 },
+    });
+    expect((await mock.settings()).searchAndFilters).toBe(true);
+  });
+});

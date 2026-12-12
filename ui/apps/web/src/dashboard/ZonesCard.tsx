@@ -19,7 +19,7 @@ import { NoMap } from './NoMap';
 import { SetupCompact } from './SetupChecklist';
 import { ZoneSearchBar } from './ZoneSearchBar';
 import { clearSearch, searchFilter, searchQuery } from './zoneSearchState';
-import { effectiveFilter, filterCounts, showSearch, visibleZones } from './zoneFilter';
+import { effectiveFilter, filterCounts, visibleZones } from './zoneFilter';
 import { SiteMap } from './SiteMap';
 import { hideSetup, setupHidden } from './setupState';
 import {
@@ -89,10 +89,7 @@ export function ZonesCard({
   const view = currentView(chosenView.value, mapPresent);
   const showingMap = view === MapView.Map;
   // Search and filters narrow the list only. The map always shows every placed zone.
-  const searching = showSearch(
-    store.settings.data.value?.searchAndFilters ?? 'Auto',
-    zones?.length ?? 0,
-  );
+  const searching = store.settings.data.value?.searchAndFilters ?? false;
   const shown = !zones
     ? []
     : searching

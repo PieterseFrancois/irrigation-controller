@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: MIT
-import type { QueueItem, RunningItem, SearchAndFilters, Zone } from '@irrigation/api';
-
-/** Search and filters appear on their own above this many zones. */
-export const AUTO_THRESHOLD = 10;
+import type { QueueItem, RunningItem, Zone } from '@irrigation/api';
 
 export enum ZoneFilter {
   All = 'All',
@@ -12,11 +9,6 @@ export enum ZoneFilter {
 
 /** The order the filters are listed in the menu. */
 export const FILTERS: ZoneFilter[] = [ZoneFilter.All, ZoneFilter.Running, ZoneFilter.Queued];
-
-/** Whether to show the search box and the filter: always, never, or from 11 zones up on Auto. */
-export function showSearch(setting: SearchAndFilters, zoneCount: number): boolean {
-  return setting === 'Auto' ? zoneCount > AUTO_THRESHOLD : setting;
-}
 
 /** Lower case, accents removed, extra spaces gone, so "Épine" is found by "epine". */
 export function normalise(text: string): string {
