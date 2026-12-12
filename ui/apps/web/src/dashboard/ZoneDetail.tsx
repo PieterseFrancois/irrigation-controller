@@ -76,10 +76,12 @@ export function ZonePanel({
     <aside
       aria-label={zone.name}
       // The page is as tall as the screen, so a panel taller than its space scrolls inside itself.
-      class="min-h-0 overflow-y-auto rounded-lg border border-edge bg-green-shadow p-4 [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
+      class="min-h-0 overflow-y-auto rounded-lg border border-edge bg-green-shadow [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
     >
-      {notice}
-      <div class="mb-4 flex items-center gap-3">
+      {/* The header below has its own top padding, so the reminder needs no gap under it. */}
+      {notice ? <div class="px-4 pt-4 empty:hidden [&>section]:mb-0">{notice}</div> : null}
+      {/* The zone's number, name and the close button stay in view while the rest scrolls. */}
+      <div class="sticky top-0 z-10 flex items-center gap-3 bg-green-shadow px-4 pt-4 pb-4">
         <ZoneTile output={zone.output} />
         <div class="min-w-0 flex-1">
           <h2 class="truncate text-heading">{zone.name}</h2>
@@ -94,7 +96,9 @@ export function ZonePanel({
           <X size={18} aria-hidden />
         </button>
       </div>
-      <ZoneContent key={zone.id} zone={zone} onClose={onClose} />
+      <div class="px-4 pb-4">
+        <ZoneContent key={zone.id} zone={zone} onClose={onClose} />
+      </div>
     </aside>
   );
 }
