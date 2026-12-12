@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { LayoutDashboard, Plus } from 'lucide-preact';
 import { Button, ButtonVariant } from '@irrigation/components';
+import { settingsPath } from '../lib/settingsRoute';
 import { MapView, chooseView } from './mapView';
 
 /** The Map tab before any picture has been uploaded. The list works fine without one. */
@@ -16,7 +17,7 @@ export function NoMap() {
         list.
       </p>
       <div class="flex w-full max-w-[320px] flex-col gap-2">
-        <Button icon={Plus} onClick={() => (window.location.hash = '#/settings')}>
+        <Button icon={Plus} onClick={() => (window.location.hash = settingsPath.map)}>
           Add site map
         </Button>
         <Button variant={ButtonVariant.Ghost} onClick={() => chooseView(MapView.List)}>

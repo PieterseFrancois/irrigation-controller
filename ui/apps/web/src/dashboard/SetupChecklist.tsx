@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MIT
 import { Check, ChevronRight } from 'lucide-preact';
 import { Button } from '@irrigation/components';
-import { Route, pathFor } from '../lib/router';
+import { settingsPath } from '../lib/settingsRoute';
 import { SetupStatus, optionalLeftLabel, setupSteps, type SetupStep } from './setupModel';
 
-/** The setup is not connected yet: every step goes to Settings, which is still a placeholder. */
-function goToSettings(): void {
-  window.location.hash = pathFor(Route.Settings);
+/** Each step goes to the Settings page where it is done. */
+function goTo(id: SetupStep['id']): void {
+  window.location.hash = {
+    Connected: settingsPath.controller,
+    Zones: settingsPath.zones,
+    Sources: settingsPath.source(1),
+    Map: settingsPath.map,
+  }[id];
 }
 
 function StepMark({ step, number }: { step: SetupStep; number: number }) {
@@ -49,7 +54,7 @@ export function SetupChecklist() {
             </div>
             {step.status === SetupStatus.Next ? (
               <div class="mt-3">
-                <Button block onClick={goToSettings}>
+                <Button block onClick={() => goTo(step.id)}>
                   Add zones
                 </Button>
               </div>
@@ -88,7 +93,7 @@ export function SetupCompact({ onHide }: { onHide: () => void }) {
           <li key={step.id} class="border-t border-edge">
             <button
               type="button"
-              onClick={goToSettings}
+              onClick={() => goTo(step.id)}
               class="flex min-h-14 w-full cursor-pointer items-center gap-3 text-left hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
             >
               <span
