@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
+import { parseSettingsPath } from './settingsRoute';
 
 export enum Route {
   Dashboard = 'Dashboard',
@@ -31,6 +32,13 @@ function parse(hash: string): Route {
 /** The current top level page, taken from the URL hash. A hash router needs no server support. */
 export const currentRoute = signal<Route>(parse(window.location.hash));
 
+/** The whole address after the #, so pages below a top level page can read their own part. */
+export const currentHash = signal(window.location.hash);
+
+/** Which page of Settings is showing. Only meaningful while the Settings route is current. */
+export const settingsLocation = computed(() => parseSettingsPath(currentHash.value));
+
 window.addEventListener('hashchange', () => {
+  currentHash.value = window.location.hash;
   currentRoute.value = parse(window.location.hash);
 });
