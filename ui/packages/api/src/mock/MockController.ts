@@ -52,6 +52,7 @@ import {
   type Zone,
   type ZoneLastStart,
 } from '../types';
+import { checkName } from '../names';
 import { DEMO_MAP_IMAGE, demoLayout } from './demoMap';
 
 /** Search and filters switch on by themselves when the zones first go above this many. */
@@ -77,7 +78,6 @@ export type MockOptions = {
 
 type RunningRec = RunningItem & { origin: QueueOrigin; scheduleId?: number };
 
-const NAME_PATTERN = /^[\p{L}\p{N} '\-&.()/]+$/u;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY = 86400;
@@ -796,20 +796,14 @@ export class MockController implements ControllerAdapter {
 
   /** Trim, collapse repeated spaces, then validate. Never strips characters. */
   private cleanName(raw: unknown): string {
-    const name = typeof raw === 'string' ? raw.trim().replace(/ {2,}/g, ' ') : '';
-    const reject = (reason: NameInvalidReason, message: string): never =>
-      fail(400, ErrorCode.NameInvalid, message, { field: 'name', reason });
-    if (name.length === 0) reject(NameInvalidReason.Empty, 'A name is required.');
-    if (name.length > this.lim.nameMaxLength) {
-      reject(
-        NameInvalidReason.TooLong,
-        `A name can be at most ${this.lim.nameMaxLength} characters.`,
-      );
-    }
-    if (!NAME_PATTERN.test(name)) {
-      reject(NameInvalidReason.InvalidCharacter, 'That name has a character that is not allowed.');
-    }
-    return name;
+    const check = checkName(typeof raw === 'string' ? raw : '', this.lim.nameMaxLength);
+    if (check.ok) return check.name;
+    const message = {
+      [NameInvalidReason.Empty]: 'A name is required.',
+      [NameInvalidReason.TooLong]: `A name can be at most ${this.lim.nameMaxLength} characters.`,
+      [NameInvalidReason.InvalidCharacter]: 'That name has a character that is not allowed.',
+    }[check.reason];
+    return fail(400, ErrorCode.NameInvalid, message, { field: 'name', reason: check.reason });
   }
 
   /** The output must exist and be free, or already belong to `ownSourceId`. */
