@@ -19,3 +19,4 @@ export * from './SearchField';
 export * from './SettingsList';
 export * from './Toggle';
 export * from './TextField';
+export * from './WheelPicker';
