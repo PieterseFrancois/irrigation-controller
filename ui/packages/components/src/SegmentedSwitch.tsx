@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { ComponentChildren } from 'preact';
 import { pressable } from './interactive';
 
 export enum SwitchSize {
@@ -8,7 +9,14 @@ export enum SwitchSize {
   Slim = 'Slim',
 }
 
-export type SegmentOption<T extends string> = { value: T; label: string };
+export type SegmentOption<T extends string> = {
+  value: T;
+  label: string;
+  /** A small picture above the label, for example a water icon. */
+  icon?: ComponentChildren;
+  /** A colour or gradient for this segment while it is chosen, in place of the plain light fill. */
+  accent?: string;
+};
 
 export type SegmentedSwitchProps<T extends string> = {
   /** Two to four options. For more, use a RangeButton and a sheet. */
@@ -62,10 +70,16 @@ export function SegmentedSwitch<T extends string>({
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
+            style={selected && option.accent ? { background: option.accent } : undefined}
             class={`${pressable} ${size === SwitchSize.Slim ? 'min-h-9' : 'min-h-touch'} min-w-touch flex-1 rounded-pill px-4 text-label ${
-              selected ? 'bg-light-fill text-on-light' : 'text-text hover:bg-glass'
+              option.icon ? 'flex flex-col items-center justify-center gap-1 py-2' : ''
+            } ${
+              selected
+                ? `${option.accent ? '' : 'bg-light-fill'} text-on-light`
+                : 'text-text hover:bg-glass'
             }`}
           >
+            {option.icon}
             {option.label}
           </button>
         );
