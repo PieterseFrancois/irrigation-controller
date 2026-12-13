@@ -22,3 +22,4 @@ export * from './TextField';
 export * from './WheelPicker';
 export * from './NameField';
 export * from './SourcePickers';
+export * from './ChoiceList';
