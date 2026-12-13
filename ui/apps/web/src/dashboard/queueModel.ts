@@ -65,13 +65,13 @@ export function estimateQueue(input: {
   return queue.map((q) => result.get(q.id) ?? { id: q.id, startAt: undefined, endAt: undefined });
 }
 
-/** The most zones at once the controller allows: the configured zones, and the valve supply. */
-export function maxZonesAtOnceAllowed(
-  zoneCount: number,
-  limits: Pick<Limits, 'maxValvesEnergised'>,
-): number {
-  // One source valve is always open with a zone.
-  return Math.max(1, Math.min(zoneCount, limits.maxValvesEnergised - 1));
+/**
+ * The most zones at once the controller allows. It is fixed in the firmware from what the power
+ * supply can hold open, and one source valve is always open with a zone. It does not depend on
+ * how many zones are set up.
+ */
+export function maxZonesAtOnceAllowed(limits: Pick<Limits, 'maxValvesEnergised'>): number {
+  return Math.max(1, limits.maxValvesEnergised - 1);
 }
 
 /** "Position 2 of 3". */

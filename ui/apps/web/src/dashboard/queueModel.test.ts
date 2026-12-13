@@ -101,14 +101,13 @@ describe('estimateQueue', () => {
 });
 
 describe('maxZonesAtOnceAllowed', () => {
-  it('is the lower of the zones and what the valve supply holds, leaving a source valve', () => {
-    expect(maxZonesAtOnceAllowed(14, { maxValvesEnergised: 6 })).toBe(5);
-    expect(maxZonesAtOnceAllowed(3, { maxValvesEnergised: 6 })).toBe(3);
+  it('is what the firmware power supply holds open, leaving room for a source valve', () => {
+    expect(maxZonesAtOnceAllowed({ maxValvesEnergised: 6 })).toBe(5);
+    expect(maxZonesAtOnceAllowed({ maxValvesEnergised: 32 })).toBe(31);
   });
 
   it('is never below one', () => {
-    expect(maxZonesAtOnceAllowed(0, { maxValvesEnergised: 6 })).toBe(1);
-    expect(maxZonesAtOnceAllowed(5, { maxValvesEnergised: 1 })).toBe(1);
+    expect(maxZonesAtOnceAllowed({ maxValvesEnergised: 1 })).toBe(1);
   });
 });
 

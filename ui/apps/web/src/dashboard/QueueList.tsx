@@ -24,7 +24,7 @@ function ZonesAtOnceStepper() {
   const limits = store.limits.data.value;
   const [problem, setProblem] = useState<string | null>(null);
   if (!settings || !limits) return null;
-  const max = maxZonesAtOnceAllowed(store.zones.data.value?.length ?? 0, limits);
+  const max = maxZonesAtOnceAllowed(limits);
 
   async function change(next: number): Promise<void> {
     if (!settings) return;
