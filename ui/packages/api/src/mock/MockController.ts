@@ -413,6 +413,16 @@ export class MockController implements ControllerAdapter {
     this.respond((): Settings => {
       this.checkRev(this.cfg.rev, rev);
       const next = { ...this.cfg, ...patch };
+      if (![0, 5, 15, 30, 60].includes(next.nextRunReminderMin)) {
+        fail(
+          400,
+          ErrorCode.InvalidValue,
+          'The next run reminder must be Off, 5, 15, 30 or 60 minutes.',
+          {
+            field: 'nextRunReminderMin',
+          },
+        );
+      }
       if (
         !Number.isInteger(next.maxZonesAtOnce) ||
         next.maxZonesAtOnce < 1 ||

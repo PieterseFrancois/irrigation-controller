@@ -292,6 +292,18 @@ describe('settings', () => {
     });
   });
 
+  it('accepts only the reminder times the settings offer', async () => {
+    for (const minutes of [0, 5, 15, 30, 60] as const) {
+      expect((await mock.updateSettings({ nextRunReminderMin: minutes })).nextRunReminderMin).toBe(
+        minutes,
+      );
+    }
+    await expect(
+      mock.updateSettings({ nextRunReminderMin: 10 as unknown as 5 }),
+    ).rejects.toMatchObject({ status: 400, field: 'nextRunReminderMin' });
+    expect((await mock.settings()).nextRunReminderMin).toBe(60);
+  });
+
   it('rejects an out of range zones at once value', async () => {
     await expect(mock.updateSettings({ maxZonesAtOnce: 0 })).rejects.toMatchObject({
       field: 'maxZonesAtOnce',
