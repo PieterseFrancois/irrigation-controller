@@ -5,3 +5,4 @@ export { MockController } from './mock/MockController';
 export type { MockOptions } from './mock/MockController';
 export { DeviceAdapter } from './device/DeviceAdapter';
 export * from './names';
+export { isPosixRule, posixOffsetMin } from './posix';
