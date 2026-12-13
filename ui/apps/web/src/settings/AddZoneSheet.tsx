@@ -2,7 +2,7 @@
 import { ChevronRight } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { AllowedWater, checkName } from '@irrigation/api';
-import { Button, Sheet, TextField } from '@irrigation/components';
+import { Button, NameField, Sheet } from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
 import { AllowedWaterPicker } from './AllowedWaterPicker';
@@ -23,7 +23,7 @@ export function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => 
 export function AddZoneForm({ onDone }: { onDone: () => void }) {
   const [output, setOutput] = useState<number | undefined>();
   const [name, setName] = useState('');
-  const [touched, setTouched] = useState(false);
+  const [renaming, setRenaming] = useState(true);
   const [water, setWater] = useState(AllowedWater.Either);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,8 +32,11 @@ export function AddZoneForm({ onDone }: { onDone: () => void }) {
   const outputs = store.outputs.data.value ?? [];
   const free = outputs.filter((o) => o.use === 'Free').length;
   const maxLength = store.limits.data.value?.nameMaxLength ?? 24;
-  const nameError = nameProblem(name, maxLength);
-  const ready = output !== undefined && nameError === undefined && store.online.value;
+  const ready =
+    output !== undefined &&
+    !renaming &&
+    nameProblem(name, maxLength) === undefined &&
+    store.online.value;
 
   async function add(): Promise<void> {
     const checked = checkName(name, maxLength);
@@ -62,7 +65,7 @@ export function AddZoneForm({ onDone }: { onDone: () => void }) {
       <button
         type="button"
         onClick={() => setChoosing(true)}
-        class="flex min-h-touch w-full cursor-pointer items-center gap-3 rounded-md border border-edge px-4 py-3 text-left hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        class="flex min-h-15 w-full cursor-pointer items-center gap-3 rounded-md border border-edge px-4 py-3 text-left hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
       >
         <span class="min-w-0 flex-1">
           <span class="block text-secondary text-text-muted">Output number</span>
@@ -81,14 +84,12 @@ export function AddZoneForm({ onDone }: { onDone: () => void }) {
         onChoose={setOutput}
       />
 
-      <TextField
+      <NameField
         label="Name"
         value={name}
-        onChange={(v) => {
-          setName(v);
-          setTouched(true);
-        }}
-        error={touched ? nameError : undefined}
+        onChange={setName}
+        validate={(text) => nameProblem(text, maxLength)}
+        onEditingChange={setRenaming}
         placeholder="For example Vegetable patch"
       />
       <AllowedWaterPicker value={water} onChange={setWater} />

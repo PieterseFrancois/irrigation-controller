@@ -37,12 +37,12 @@ export function TextField({
     <div>
       <label
         for={id}
-        class={`flex min-h-touch cursor-text items-center gap-3 rounded-md border bg-inset px-4 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text ${
+        class={`flex min-h-15 cursor-text items-center gap-3 rounded-md border bg-inset px-4 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-text ${
           error ? 'border-error' : 'border-edge'
         } ${disabled ? 'opacity-60' : ''}`}
       >
         <span class="min-w-0 flex-1">
-          <span class="block text-secondary text-text-muted">{label}</span>
+          <span class="mb-0.5 block text-secondary text-text-muted">{label}</span>
           <input
             id={id}
             type="text"
@@ -54,7 +54,7 @@ export function TextField({
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={note ? noteId : undefined}
             onInput={(e) => onChange((e.currentTarget as HTMLInputElement).value)}
-            class="block w-full min-w-0 bg-transparent text-subheading text-text outline-none placeholder:text-text-muted"
+            class="block w-full min-w-0 bg-transparent py-0.5 text-subheading leading-6 text-text outline-none placeholder:font-normal placeholder:text-text-muted"
           />
         </span>
         <Pencil size={16} aria-hidden class="shrink-0 text-text-muted" />
@@ -63,7 +63,7 @@ export function TextField({
         <p
           id={noteId}
           role={error ? 'alert' : undefined}
-          class={`mt-1 px-1 text-secondary ${error ? 'text-error' : 'text-text-muted'}`}
+          class={`mt-2 px-1 text-secondary ${error ? 'text-error' : 'text-text-muted'}`}
         >
           {note}
         </p>

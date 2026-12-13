@@ -56,6 +56,17 @@ const type = (input: HTMLInputElement, value: string) =>
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
+const ariaButton = (label: string, root: ParentNode) =>
+  root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+/** Change a name the way a person does: open it if it is set, type, and press the tick. */
+async function rename(root: ParentNode, text: string): Promise<void> {
+  const pencil = ariaButton('Change name', root);
+  if (pencil) await act(() => pencil.click());
+  await type(root.querySelector('input')!, text);
+  await act(() => ariaButton('Confirm name', root)?.click());
+}
+
 describe('ZonesPage', () => {
   it('lists every zone with its output number, and the water it is limited to', async () => {
     await show();
@@ -85,6 +96,9 @@ describe('ZonesPage', () => {
     await tick();
 
     await type(sheet.querySelector('input')!, 'Vegetable patch');
+    // Typed, but not confirmed with the tick yet, so it is not added.
+    expect(button('Add zone', sheet)?.disabled).toBe(true);
+    await act(() => ariaButton('Confirm name', sheet)?.click());
     expect(button('Add zone', sheet)?.disabled).toBe(false);
     await act(() => button('Add zone', sheet)?.click());
     await tick();
@@ -114,7 +128,7 @@ describe('ZonesPage', () => {
     // Nothing changed yet, so Save is off.
     expect(button('Save', sheet)?.disabled).toBe(true);
 
-    await type(sheet.querySelector('input')!, 'Herb garden');
+    await rename(sheet, 'Herb garden');
     expect(button('Save', sheet)?.disabled).toBe(false);
     await act(() => button('Save', sheet)?.click());
     await tick();
@@ -159,7 +173,7 @@ describe('ZonesPage', () => {
       expect(panel().textContent).toContain('Edit zone');
       expect(row?.getAttribute('aria-current')).toBe('true');
 
-      await type(panel().querySelector('input')!, 'Hedge row');
+      await rename(panel(), 'Hedge row');
       await act(() => button('Save', panel())?.click());
       await tick();
       await vi.waitFor(() =>

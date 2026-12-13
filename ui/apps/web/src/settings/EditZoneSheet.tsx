@@ -2,7 +2,7 @@
 import { Lock, X } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { checkName, type Zone } from '@irrigation/api';
-import { Button, ButtonVariant, Dialog, Sheet, TextField } from '@irrigation/components';
+import { Button, ButtonVariant, Dialog, NameField, Sheet } from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
 import { AllowedWaterPicker } from './AllowedWaterPicker';
@@ -33,6 +33,7 @@ export function EditZoneForm({
 }) {
   const [name, setName] = useState(zone.name);
   const [water, setWater] = useState(zone.allowedWater);
+  const [renaming, setRenaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
@@ -78,7 +79,7 @@ export function EditZoneForm({
 
   return (
     <div class="flex flex-col gap-4">
-      <div class="flex min-h-touch items-center gap-3 rounded-md border border-edge px-4 py-3">
+      <div class="flex min-h-15 items-center gap-3 rounded-md border border-edge px-4 py-3">
         <span class="min-w-0 flex-1">
           <span class="block text-secondary text-text-muted">Output number</span>
           <span class="block text-secondary text-text-muted">Fixed by the wiring</span>
@@ -87,7 +88,13 @@ export function EditZoneForm({
         <Lock size={16} aria-hidden class="shrink-0 text-text-muted" />
       </div>
 
-      <TextField label="Name" value={name} onChange={setName} error={nameError} />
+      <NameField
+        label="Name"
+        value={name}
+        onChange={setName}
+        validate={(text) => nameProblem(text, maxLength)}
+        onEditingChange={setRenaming}
+      />
       <AllowedWaterPicker value={water} onChange={setWater} />
 
       {problem ? (
@@ -103,7 +110,7 @@ export function EditZoneForm({
         <div class="md:flex-1">
           <Button
             block
-            disabled={busy || !online || nameError !== undefined || !changed}
+            disabled={busy || !online || renaming || nameError !== undefined || !changed}
             onClick={() => void save()}
           >
             Save
