@@ -159,3 +159,57 @@ describe('Settings home, water sources', () => {
     expect(host.textContent).toContain('Hold to run both at once');
   });
 });
+
+describe('Settings home, watering', () => {
+  it('shows the cap and the reminder time on their rows', async () => {
+    await show();
+    const text = host.textContent ?? '';
+    expect(text).toContain('Most zones at once');
+    expect(text).toContain('Caps every schedule');
+    expect(text).toContain('Next run reminder');
+    expect(text).toContain('15 min');
+  });
+
+  it('sets the most zones at once from the wheel, and saves only a change', async () => {
+    await controller.updateSettings({ maxZonesAtOnce: 2 });
+    await vi.waitFor(() => expect(store.settings.data.value?.maxZonesAtOnce).toBe(2));
+    await show();
+    await act(() => button('Most zones at once')?.click());
+    expect(dialog().textContent).toContain(
+      'This controller can hold at most 5 zones open at once.',
+    );
+    const options = [...dialog().querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map((o) => o.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(button('Save', dialog())?.disabled).toBe(true);
+
+    await act(() => options[3]!.click());
+    await act(() => button('Save', dialog())?.click());
+    await tick();
+    expect(store.settings.data.value?.maxZonesAtOnce).toBe(4);
+    expect(document.querySelector('dialog[open]')).toBeNull();
+  });
+
+  it('sets the next run reminder from the list, including Off', async () => {
+    await controller.updateSettings({ nextRunReminderMin: 15 });
+    await vi.waitFor(() => expect(store.settings.data.value?.nextRunReminderMin).toBe(15));
+    await show();
+    await act(() => button('Next run reminder')?.click());
+    const choices = [...dialog().querySelectorAll<HTMLElement>('[role="radio"]')];
+    expect(choices.map((c) => c.textContent)).toEqual([
+      'Off',
+      '5 minutes',
+      '15 minutesDefault',
+      '30 minutes',
+      '1 hour',
+    ]);
+    expect(choices[2]?.getAttribute('aria-checked')).toBe('true');
+    expect(button('Save', dialog())?.disabled).toBe(true);
+
+    await act(() => choices[0]!.click());
+    await act(() => button('Save', dialog())?.click());
+    await tick();
+    expect(store.settings.data.value?.nextRunReminderMin).toBe(0);
+    expect(host.textContent).toContain('Off');
+    await controller.updateSettings({ nextRunReminderMin: 15 });
+  });
+});

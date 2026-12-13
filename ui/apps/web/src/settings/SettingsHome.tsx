@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 import {
+  Clock,
   Droplet,
   Info,
   LayoutGrid,
   Lock,
+  Rows3,
   Share2,
   SlidersHorizontal,
   TriangleAlert,
@@ -25,9 +27,11 @@ import { controller } from '../lib/controller';
 import { settingsPath } from '../lib/settingsRoute';
 import { store } from '../store';
 import { changeSettings } from './changes';
+import { MostZonesSheet, ReminderSheet } from './WateringSheets';
 import { HoldConfirmDialog } from './HoldConfirmDialog';
 import { OneAtATimeOffDialog } from './OneAtATimeOffDialog';
 import { describeError, zoneOutputLabel } from './model';
+import { reminderRowLabel } from './wateringModel';
 import { dualOffImpact, dualOffText, sourceOrdinal, sourceWiringLabel } from './sourceModel';
 
 /** The top of Settings: a card for each group. Groups are added here as their pages are built. */
@@ -42,6 +46,7 @@ export function SettingsHome() {
   const [first, second] = [sources?.find((s) => s.id === 1), sources?.find((s) => s.id === 2)];
   const [confirmingDualOff, setConfirmingDualOff] = useState(false);
   const [confirmingOverride, setConfirmingOverride] = useState(false);
+  const [choosing, setChoosing] = useState<'zones' | 'reminder' | undefined>();
   const [confirmingOneAtATimeOff, setConfirmingOneAtATimeOff] = useState(false);
   const override = store.override.data.value;
 
@@ -96,126 +101,150 @@ export function SettingsHome() {
         </div>
       ) : null}
       <div class="md:landscape:grid md:landscape:grid-cols-2 md:landscape:items-start md:landscape:gap-x-6">
-        <SettingsSection label="Zones">
-          <SettingsRow
-            icon={LayoutGrid}
-            title="Manage zones"
-            subtitle={outputs ? zoneOutputLabel(outputs) : undefined}
-            value={zoneCount}
-            href={settingsPath.zones}
-          />
-          <SettingsRow
-            icon={SlidersHorizontal}
-            title="Search and filters"
-            subtitle="Zone lists. Turns on by itself above 10 zones"
-            control={
-              <Toggle
-                label="Search and filters"
-                checked={settings?.searchAndFilters ?? false}
-                onChange={(on) => void setSearchAndFilters(on)}
-                disabled={!settings || !online}
-              />
-            }
-          />
-        </SettingsSection>
-        <SettingsSection label="Water sources">
-          <SettingsRow
-            icon={Share2}
-            title="Dual water source setup"
-            subtitle="Adds a water choice when starting a zone"
-            control={
-              <Toggle
-                label="Dual water source setup"
-                checked={settings?.dualSource ?? false}
-                onChange={(on) => (on ? void setDualSource(true) : setConfirmingDualOff(true))}
-                disabled={!settings || !online}
-              />
-            }
-          />
-          {[first, settings?.dualSource ? second : undefined].map((source) =>
-            source ? (
-              <SettingsRow
-                key={source.id}
-                icon={SOURCE_ICONS[source.icon] ?? Droplet}
-                iconColour={source.colour}
-                eyebrow={sourceOrdinal(source.id)}
-                title={source.name}
-                subtitle={sourceWiringLabel(source)}
-                value="Edit"
-                href={settingsPath.source(source.id)}
-              />
-            ) : null,
-          )}
-          {settings?.dualSource ? (
+        <div>
+          <SettingsSection label="Zones">
             <SettingsRow
-              icon={Lock}
-              title="One source at a time"
-              subtitle={
-                settings.oneSourceAtATime
-                  ? 'Asks you to confirm when you change it'
-                  : `Off: ${first?.name ?? 'The first source'} and ${second?.name ?? 'the second source'} can run together`
-              }
+              icon={LayoutGrid}
+              title="Manage zones"
+              subtitle={outputs ? zoneOutputLabel(outputs) : undefined}
+              value={zoneCount}
+              href={settingsPath.zones}
+            />
+            <SettingsRow
+              icon={SlidersHorizontal}
+              title="Search and filters"
+              subtitle="Zone lists. Turns on by itself above 10 zones"
               control={
                 <Toggle
-                  label="One source at a time"
-                  checked={settings.oneSourceAtATime}
-                  onChange={(on) =>
-                    on ? void setOneAtATime(true) : setConfirmingOneAtATimeOff(true)
-                  }
-                  disabled={!online}
+                  label="Search and filters"
+                  checked={settings?.searchAndFilters ?? false}
+                  onChange={(on) => void setSearchAndFilters(on)}
+                  disabled={!settings || !online}
                 />
               }
             />
-          ) : null}
-          {settings?.dualSource && settings.oneSourceAtATime ? (
-            <div class="py-4">
-              {override?.active ? (
-                <div class="flex flex-col gap-3">
-                  <div
-                    role="status"
-                    class="flex items-center gap-3 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-warning"
-                  >
-                    <TriangleAlert size={20} aria-hidden class="shrink-0" />
-                    <div>
-                      <p class="text-subheading">Override active</p>
-                      <p class="text-secondary text-text">
-                        Both sources can run at once until you clear it.
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    block
-                    variant={ButtonVariant.Ghost}
-                    disabled={!online}
-                    onClick={() => void clearBoth()}
-                  >
-                    Clear override
-                  </Button>
-                </div>
-              ) : (
-                <HoldButton
-                  label="Hold to run both at once"
-                  onComplete={() => void runBoth()}
-                  alternative={{
-                    label: 'Run both at once',
-                    onActivate: () => setConfirmingOverride(true),
-                  }}
+          </SettingsSection>
+          <SettingsSection label="Watering">
+            <SettingsRow
+              icon={Rows3}
+              title="Most zones at once"
+              subtitle="Caps every schedule"
+              value={settings?.maxZonesAtOnce}
+              onClick={() => setChoosing('zones')}
+              disabled={!settings || !online}
+            />
+            <SettingsRow
+              icon={Clock}
+              title="Next run reminder"
+              subtitle="Shown on the dashboard"
+              value={settings ? reminderRowLabel(settings.nextRunReminderMin) : undefined}
+              onClick={() => setChoosing('reminder')}
+              disabled={!settings || !online}
+            />
+          </SettingsSection>
+        </div>
+        <div>
+          <SettingsSection label="Water sources">
+            <SettingsRow
+              icon={Share2}
+              title="Dual water source setup"
+              subtitle="Adds a water choice when starting a zone"
+              control={
+                <Toggle
+                  label="Dual water source setup"
+                  checked={settings?.dualSource ?? false}
+                  onChange={(on) => (on ? void setDualSource(true) : setConfirmingDualOff(true))}
+                  disabled={!settings || !online}
                 />
-              )}
-            </div>
-          ) : null}
-          {settings?.dualSource ? (
-            <p class="flex items-start gap-2 py-4 text-secondary text-text-muted">
-              <Info size={18} aria-hidden class="mt-0.5 shrink-0" />
-              <span>
-                Zones can be limited to one source, for example {first?.name ?? 'the first source'}{' '}
-                only. Set this per zone.
-              </span>
-            </p>
-          ) : null}
-        </SettingsSection>
+              }
+            />
+            {[first, settings?.dualSource ? second : undefined].map((source) =>
+              source ? (
+                <SettingsRow
+                  key={source.id}
+                  icon={SOURCE_ICONS[source.icon] ?? Droplet}
+                  iconColour={source.colour}
+                  eyebrow={sourceOrdinal(source.id)}
+                  title={source.name}
+                  subtitle={sourceWiringLabel(source)}
+                  value="Edit"
+                  href={settingsPath.source(source.id)}
+                />
+              ) : null,
+            )}
+            {settings?.dualSource ? (
+              <SettingsRow
+                icon={Lock}
+                title="One source at a time"
+                subtitle={
+                  settings.oneSourceAtATime
+                    ? 'Asks you to confirm when you change it'
+                    : `Off: ${first?.name ?? 'The first source'} and ${second?.name ?? 'the second source'} can run together`
+                }
+                control={
+                  <Toggle
+                    label="One source at a time"
+                    checked={settings.oneSourceAtATime}
+                    onChange={(on) =>
+                      on ? void setOneAtATime(true) : setConfirmingOneAtATimeOff(true)
+                    }
+                    disabled={!online}
+                  />
+                }
+              />
+            ) : null}
+            {settings?.dualSource && settings.oneSourceAtATime ? (
+              <div class="py-4">
+                {override?.active ? (
+                  <div class="flex flex-col gap-3">
+                    <div
+                      role="status"
+                      class="flex items-center gap-3 rounded-lg border border-warning bg-warning-bg px-4 py-3 text-warning"
+                    >
+                      <TriangleAlert size={20} aria-hidden class="shrink-0" />
+                      <div>
+                        <p class="text-subheading">Override active</p>
+                        <p class="text-secondary text-text">
+                          Both sources can run at once until you clear it.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      block
+                      variant={ButtonVariant.Ghost}
+                      disabled={!online}
+                      onClick={() => void clearBoth()}
+                    >
+                      Clear override
+                    </Button>
+                  </div>
+                ) : (
+                  <HoldButton
+                    label="Hold to run both at once"
+                    onComplete={() => void runBoth()}
+                    alternative={{
+                      label: 'Run both at once',
+                      onActivate: () => setConfirmingOverride(true),
+                    }}
+                  />
+                )}
+              </div>
+            ) : null}
+            {settings?.dualSource ? (
+              <p class="flex items-start gap-2 py-4 text-secondary text-text-muted">
+                <Info size={18} aria-hidden class="mt-0.5 shrink-0" />
+                <span>
+                  Zones can be limited to one source, for example{' '}
+                  {first?.name ?? 'the first source'} only. Set this per zone.
+                </span>
+              </p>
+            ) : null}
+          </SettingsSection>
+        </div>
       </div>
 
+      <MostZonesSheet open={choosing === 'zones'} onClose={() => setChoosing(undefined)} />
+      <ReminderSheet open={choosing === 'reminder'} onClose={() => setChoosing(undefined)} />
       <HoldConfirmDialog
         danger
         open={confirmingDualOff}
