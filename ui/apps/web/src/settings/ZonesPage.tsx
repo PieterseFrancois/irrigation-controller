@@ -6,6 +6,7 @@ import { SearchField, SourceIcon } from '@irrigation/components';
 import { matchesSearch } from '../dashboard/zoneFilter';
 import { restrictedSource } from '../dashboard/model';
 import { useIsTablet } from '../lib/media';
+import { useScrollFade } from '../lib/scrollFade';
 import { store } from '../store';
 import { AddZoneForm, AddZoneSheet } from './AddZoneSheet';
 import { EditZoneForm, EditZoneSheet } from './EditZoneSheet';
@@ -49,6 +50,7 @@ type Selection = { kind: 'none' } | { kind: 'zone'; id: number } | { kind: 'new'
  */
 export function ZonesPage() {
   const tablet = useIsTablet();
+  const fade = useScrollFade<HTMLUListElement>();
   const zones = store.zones.data.value;
   const outputs = store.outputs.data.value ?? [];
   const searching = store.settings.data.value?.searchAndFilters ?? false;
@@ -91,38 +93,49 @@ export function ZonesPage() {
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">Loading zones</p>
       ) : (
-        <ul class="max-h-[60dvh] divide-y divide-edge overflow-y-auto rounded-lg border border-edge bg-inset px-4 [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin] md:max-h-none md:min-h-0 md:flex-1">
-          {shown.length === 0 ? (
-            <li class="py-6 text-center text-body text-text-muted">
-              {zones.length === 0 ? 'No zones yet.' : 'No zones match.'}
-            </li>
-          ) : null}
-          {shown.map((zone) => {
-            const selected = selection.kind === 'zone' && selection.id === zone.id;
-            return (
-              <li
-                key={zone.id}
-                class={
-                  selected ? '-mx-4 bg-glass px-4 shadow-[inset_4px_0_0_var(--color-recycled)]' : ''
-                }
-              >
-                <button
-                  type="button"
-                  aria-current={selected ? 'true' : undefined}
-                  onClick={() => open(zone)}
-                  class="flex min-h-16 w-full cursor-pointer items-center gap-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-                >
-                  <span class="w-8 shrink-0 text-subheading tabular">{zone.output}</span>
-                  <span class="min-w-0 flex-1 truncate text-subheading">{zone.name}</span>
-                  <WaterTag zone={zone} />
-                  <span aria-hidden class="shrink-0 text-text-muted">
-                    ›
-                  </span>
-                </button>
+        // The box holds the border and the dark ground, so the rows can fade at the top and
+        // bottom edge, where more of the list is hidden, without the box fading with them.
+        <div class="flex max-h-[60dvh] min-h-0 flex-col overflow-hidden rounded-lg border border-edge bg-inset md:max-h-none md:flex-1">
+          <ul
+            ref={fade.ref}
+            onScroll={fade.onScroll}
+            style={fade.style}
+            class="min-h-0 flex-1 divide-y divide-edge overflow-y-auto px-4 [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
+          >
+            {shown.length === 0 ? (
+              <li class="py-6 text-center text-body text-text-muted">
+                {zones.length === 0 ? 'No zones yet.' : 'No zones match.'}
               </li>
-            );
-          })}
-        </ul>
+            ) : null}
+            {shown.map((zone) => {
+              const selected = selection.kind === 'zone' && selection.id === zone.id;
+              return (
+                <li
+                  key={zone.id}
+                  class={
+                    selected
+                      ? '-mx-4 bg-glass px-4 shadow-[inset_4px_0_0_var(--color-recycled)]'
+                      : ''
+                  }
+                >
+                  <button
+                    type="button"
+                    aria-current={selected ? 'true' : undefined}
+                    onClick={() => open(zone)}
+                    class="flex min-h-16 w-full cursor-pointer items-center gap-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+                  >
+                    <span class="w-8 shrink-0 text-subheading tabular">{zone.output}</span>
+                    <span class="min-w-0 flex-1 truncate text-subheading">{zone.name}</span>
+                    <WaterTag zone={zone} />
+                    <span aria-hidden class="shrink-0 text-text-muted">
+                      ›
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       <button
