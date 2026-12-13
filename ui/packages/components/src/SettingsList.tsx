@@ -30,6 +30,8 @@ export type SettingsRowProps = {
   /** A colour for the icon, for example a water source's own colour. Default is the text colour. */
   iconColour?: string;
   title: string;
+  /** A small line over the title, for example "First source". */
+  eyebrow?: string;
   /** One line under the title. */
   subtitle?: string;
   /** What is set now, shown on the right: "14", "15 min". */
@@ -52,6 +54,7 @@ export function SettingsRow({
   icon: Icon,
   iconColour,
   title,
+  eyebrow,
   subtitle,
   value,
   href,
@@ -71,6 +74,7 @@ export function SettingsRow({
         </span>
       ) : null}
       <span class="min-w-0 flex-1 text-left">
+        {eyebrow ? <span class="block text-caption text-text-muted">{eyebrow}</span> : null}
         <span class="block text-subheading">{title}</span>
         {subtitle ? <span class="block text-secondary text-text-muted">{subtitle}</span> : null}
       </span>
@@ -94,6 +98,7 @@ export function SettingsRow({
             </span>
           ) : null}
           <span class="min-w-0 flex-1">
+            {eyebrow ? <span class="block text-caption text-text-muted">{eyebrow}</span> : null}
             <span class="block text-subheading">{title}</span>
             {subtitle ? <span class="block text-secondary text-text-muted">{subtitle}</span> : null}
           </span>

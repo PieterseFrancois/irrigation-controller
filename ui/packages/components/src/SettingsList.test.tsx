@@ -79,6 +79,15 @@ describe('SettingsRow', () => {
     expect(boxes[2]?.style.color).toBe('');
   });
 
+  it('shows a small line over the title', async () => {
+    await act(() =>
+      render(<SettingsRow title="Mains" eyebrow="First source" href="#/x" value="Edit" />, host),
+    );
+    const text = host.querySelector('a')!.textContent!;
+    expect(text.indexOf('First source')).toBeLessThan(text.indexOf('Mains'));
+    expect(text).toContain('Edit');
+  });
+
   it('is a button when given a click handler', async () => {
     const onClick = vi.fn();
     await act(() =>
