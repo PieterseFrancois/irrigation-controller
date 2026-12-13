@@ -3,12 +3,15 @@ import { PageHeader } from '../layout/PageHeader';
 import { SettingsPage, backFrom } from '../lib/settingsRoute';
 import { settingsLocation } from '../lib/router';
 import { SettingsHome } from '../settings/SettingsHome';
+import { SourcePage } from '../settings/SourcePage';
+import { store } from '../store';
 import { ZonesHeaderNote, ZonesPage } from '../settings/ZonesPage';
 import { Placeholder } from './Placeholder';
 
-const notes: Record<Exclude<SettingsPage, SettingsPage.Home>, { title: string; note: string }> = {
-  [SettingsPage.Zones]: { title: 'Zones', note: 'The list of zones, add, edit and remove.' },
-  [SettingsPage.Source]: { title: 'Water source', note: 'Name, icon, colour and switching.' },
+const notes: Record<
+  Exclude<SettingsPage, SettingsPage.Home | SettingsPage.Zones | SettingsPage.Source>,
+  { title: string; note: string }
+> = {
   [SettingsPage.Controller]: { title: 'Controller', note: 'Connection, time and firmware.' },
   [SettingsPage.Licences]: { title: 'Open source licences', note: 'Licences of what is inside.' },
   [SettingsPage.Map]: { title: 'Site map', note: 'Upload a picture and place the zones.' },
@@ -30,6 +33,17 @@ export function Settings() {
       <>
         <PageHeader title="Zones" back={backFrom(location)} action={<ZonesHeaderNote />} />
         <ZonesPage />
+      </>
+    );
+  }
+  if (location.page === SettingsPage.Source) {
+    // The second source does not exist while dual source is off, so its name is not shown.
+    const exists = location.sourceId === 1 || store.settings.data.value?.dualSource;
+    const name = exists ? store.sourcesById.value.get(location.sourceId)?.name : undefined;
+    return (
+      <>
+        <PageHeader title={name ?? 'Water source'} back={backFrom(location)} />
+        <SourcePage id={location.sourceId} />
       </>
     );
   }
