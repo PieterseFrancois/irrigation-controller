@@ -3,7 +3,7 @@ import { PageHeader } from '../layout/PageHeader';
 import { SettingsPage, backFrom } from '../lib/settingsRoute';
 import { settingsLocation } from '../lib/router';
 import { SettingsHome } from '../settings/SettingsHome';
-import { ZonesPage } from '../settings/ZonesPage';
+import { ZonesHeaderNote, ZonesPage } from '../settings/ZonesPage';
 import { Placeholder } from './Placeholder';
 
 const notes: Record<Exclude<SettingsPage, SettingsPage.Home>, { title: string; note: string }> = {
@@ -28,7 +28,7 @@ export function Settings() {
   if (location.page === SettingsPage.Zones) {
     return (
       <>
-        <PageHeader title="Zones" back={backFrom(location)} />
+        <PageHeader title="Zones" back={backFrom(location)} action={<ZonesHeaderNote />} />
         <ZonesPage />
       </>
     );

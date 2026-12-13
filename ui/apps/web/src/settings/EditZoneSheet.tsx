@@ -18,7 +18,19 @@ export function EditZoneSheet({ zone, onClose }: { zone: Zone | null; onClose: (
   );
 }
 
-function EditZoneForm({ zone, onDone }: { zone: Zone; onDone: () => void }) {
+/**
+ * The fields of the edit form. In a sheet, saving closes it. In a panel beside the list it stays,
+ * showing the zone as saved. Removing always leaves, through `onDone`.
+ */
+export function EditZoneForm({
+  zone,
+  onDone,
+  closeOnSave = true,
+}: {
+  zone: Zone;
+  onDone: () => void;
+  closeOnSave?: boolean;
+}) {
   const [name, setName] = useState(zone.name);
   const [water, setWater] = useState(zone.allowedWater);
   const [busy, setBusy] = useState(false);
@@ -31,12 +43,13 @@ function EditZoneForm({ zone, onDone }: { zone: Zone; onDone: () => void }) {
   const changed = (checked.ok ? checked.name : name) !== zone.name || water !== zone.allowedWater;
   const online = store.online.value;
 
-  async function run(action: () => Promise<void>): Promise<void> {
+  async function run(action: () => Promise<void>, leave: boolean): Promise<void> {
     setBusy(true);
     setProblem(undefined);
     try {
       await action();
-      onDone();
+      if (leave) onDone();
+      else setBusy(false);
     } catch (error) {
       setProblem(describeError(error));
       setBusy(false);
@@ -53,7 +66,7 @@ function EditZoneForm({ zone, onDone }: { zone: Zone; onDone: () => void }) {
         zone.rev,
       );
       store.zones.update((list) => list.map((z) => (z.id === zone.id ? updated : z)));
-    });
+    }, closeOnSave);
 
   const remove = () =>
     run(async () => {
@@ -61,7 +74,7 @@ function EditZoneForm({ zone, onDone }: { zone: Zone; onDone: () => void }) {
       store.zones.update((list) => list.filter((z) => z.id !== zone.id));
       void store.outputs.refresh();
       void store.schedules.refresh();
-    });
+    }, true);
 
   return (
     <div class="flex flex-col gap-4">
@@ -86,22 +99,28 @@ function EditZoneForm({ zone, onDone }: { zone: Zone; onDone: () => void }) {
         </p>
       ) : null}
 
-      <Button
-        block
-        disabled={busy || !online || nameError !== undefined || !changed}
-        onClick={() => void save()}
-      >
-        Save
-      </Button>
-      <Button
-        block
-        variant={ButtonVariant.Remove}
-        icon={X}
-        disabled={busy || !online}
-        onClick={() => setConfirming(true)}
-      >
-        Remove zone
-      </Button>
+      <div class="flex flex-col gap-3 md:flex-row">
+        <div class="md:flex-1">
+          <Button
+            block
+            disabled={busy || !online || nameError !== undefined || !changed}
+            onClick={() => void save()}
+          >
+            Save
+          </Button>
+        </div>
+        <div class="md:flex-1">
+          <Button
+            block
+            variant={ButtonVariant.Remove}
+            icon={X}
+            disabled={busy || !online}
+            onClick={() => setConfirming(true)}
+          >
+            Remove zone
+          </Button>
+        </div>
+      </div>
 
       <Dialog
         open={confirming}

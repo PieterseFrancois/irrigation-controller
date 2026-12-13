@@ -4,6 +4,9 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const hoisted = vi.hoisted(() => ({ tablet: false }));
+vi.mock('../lib/media', () => ({ useIsTablet: () => hoisted.tablet }));
+
 // The real store and the real mock controller, so these are the flows as a person meets them.
 vi.mock('../lib/controller', async () => {
   const { MockController } = await import('@irrigation/api');
@@ -23,6 +26,7 @@ import { ZonesPage } from './ZonesPage';
 let host: HTMLElement;
 
 beforeEach(async () => {
+  hoisted.tablet = false;
   HTMLElement.prototype.scrollTo = vi.fn();
   host = document.createElement('div');
   document.body.append(host);
@@ -136,5 +140,41 @@ describe('ZonesPage', () => {
 
     await act(() => button('Keep zone', dialog)?.click());
     expect(store.zones.data.value).toHaveLength(before ?? -1);
+  });
+
+  describe('on a tablet', () => {
+    beforeEach(() => {
+      hoisted.tablet = true;
+    });
+    const panel = () => host.querySelector('section[aria-label="Zone details"]') as HTMLElement;
+
+    it('opens a zone in a panel beside the list instead of a sheet, and Save keeps it open', async () => {
+      await show();
+      expect(panel().textContent).toContain('Choose a zone to edit it');
+      const row = [...host.querySelectorAll('li button')].find((b) =>
+        b.textContent?.includes('Hedge'),
+      );
+      await act(() => (row as HTMLElement).click());
+      expect(document.querySelector('dialog[open]')).toBeNull();
+      expect(panel().textContent).toContain('Edit zone');
+      expect(row?.getAttribute('aria-current')).toBe('true');
+
+      await type(panel().querySelector('input')!, 'Hedge row');
+      await act(() => button('Save', panel())?.click());
+      await tick();
+      await vi.waitFor(() =>
+        expect(store.zones.data.value?.some((z) => z.name === 'Hedge row')).toBe(true),
+      );
+      // Still showing the zone, now as saved, and nothing left to save.
+      expect(panel().textContent).toContain('Edit zone');
+      expect(button('Save', panel())?.disabled).toBe(true);
+    });
+
+    it('shows the add form in the panel', async () => {
+      await show();
+      await act(() => button('Add a zone')?.click());
+      expect(panel().textContent).toContain('Add a zone');
+      expect(button('Add zone', panel())?.disabled).toBe(true);
+    });
   });
 });

@@ -2,12 +2,14 @@
 import { Plus } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { AllowedWater, type Zone } from '@irrigation/api';
-import { SourceIcon } from '@irrigation/components';
+import { SearchField, SourceIcon } from '@irrigation/components';
+import { matchesSearch } from '../dashboard/zoneFilter';
 import { restrictedSource } from '../dashboard/model';
+import { useIsTablet } from '../lib/media';
 import { store } from '../store';
-import { AddZoneSheet } from './AddZoneSheet';
-import { EditZoneSheet } from './EditZoneSheet';
-import { freeOutputs } from './model';
+import { AddZoneForm, AddZoneSheet } from './AddZoneSheet';
+import { EditZoneForm, EditZoneSheet } from './EditZoneSheet';
+import { freeOutputs, zoneOutputLabel } from './model';
 
 /** "Mains only", with the source's icon and colour, or nothing for a zone that may use either. */
 function WaterTag({ zone }: { zone: Zone }) {
@@ -27,34 +29,87 @@ function WaterTag({ zone }: { zone: Zone }) {
   );
 }
 
-/** Every zone with its output number, and the way to add one. A tap opens it for editing. */
+/** The right of the page's title: how many outputs have a zone. Hidden on a phone, which has room under it. */
+export function ZonesHeaderNote() {
+  const outputs = store.outputs.data.value;
+  if (!outputs) return null;
+  return (
+    <span class="hidden shrink-0 text-secondary text-text-muted md:inline">
+      {zoneOutputLabel(outputs)}
+    </span>
+  );
+}
+
+type Selection = { kind: 'none' } | { kind: 'zone'; id: number } | { kind: 'new' };
+
+/**
+ * Every zone with its output number, and the way to add one. On a phone a tap opens the zone in a
+ * sheet. On a tablet the zone opens in a panel beside the list, or below it when held upright, so
+ * the list stays in view.
+ */
 export function ZonesPage() {
+  const tablet = useIsTablet();
   const zones = store.zones.data.value;
   const outputs = store.outputs.data.value ?? [];
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Zone | null>(null);
+  const searching = store.settings.data.value?.searchAndFilters ?? false;
+  const [query, setQuery] = useState('');
+  const [selection, setSelection] = useState<Selection>({ kind: 'none' });
+  const [sheetZone, setSheetZone] = useState<Zone | null>(null);
+  const [sheetAdding, setSheetAdding] = useState(false);
   const noneFree = freeOutputs(outputs).length === 0;
+  const online = store.online.value;
 
-  return (
-    <>
-      <p class="mb-4 text-secondary text-text-muted">
-        The number is the output the solenoid is wired to. It cannot change, and numbers can skip.
-      </p>
+  const shown = [...(zones ?? [])]
+    .filter((z) => !searching || matchesSearch(z, query))
+    .sort((a, b) => a.output - b.output);
+  const selectedZone =
+    selection.kind === 'zone' ? zones?.find((z) => z.id === selection.id) : undefined;
+
+  function open(zone: Zone): void {
+    if (tablet) setSelection({ kind: 'zone', id: zone.id });
+    else setSheetZone(zone);
+  }
+  function add(): void {
+    if (tablet) setSelection({ kind: 'new' });
+    else setSheetAdding(true);
+  }
+
+  const list = (
+    <div class="flex min-h-0 flex-col md:flex-1">
+      {searching ? (
+        <div class="mb-3">
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder={tablet ? 'Find a zone by number or name' : 'Find a zone'}
+            label="Search zones"
+            slim={!tablet}
+          />
+        </div>
+      ) : null}
 
       {zones === undefined ? (
         <p class="py-6 text-center text-body text-text-muted">Loading zones</p>
       ) : (
-        <ul class="divide-y divide-edge rounded-lg border border-edge bg-glass px-4">
-          {zones.length === 0 ? (
-            <li class="py-6 text-center text-body text-text-muted">No zones yet.</li>
+        <ul class="max-h-[60dvh] divide-y divide-edge overflow-y-auto rounded-lg border border-edge bg-inset px-4 [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin] md:max-h-none md:min-h-0 md:flex-1">
+          {shown.length === 0 ? (
+            <li class="py-6 text-center text-body text-text-muted">
+              {zones.length === 0 ? 'No zones yet.' : 'No zones match.'}
+            </li>
           ) : null}
-          {[...zones]
-            .sort((a, b) => a.output - b.output)
-            .map((zone) => (
-              <li key={zone.id}>
+          {shown.map((zone) => {
+            const selected = selection.kind === 'zone' && selection.id === zone.id;
+            return (
+              <li
+                key={zone.id}
+                class={
+                  selected ? '-mx-4 bg-glass px-4 shadow-[inset_4px_0_0_var(--color-recycled)]' : ''
+                }
+              >
                 <button
                   type="button"
-                  onClick={() => setEditing(zone)}
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => open(zone)}
                   class="flex min-h-16 w-full cursor-pointer items-center gap-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
                 >
                   <span class="w-8 shrink-0 text-subheading tabular">{zone.output}</span>
@@ -65,22 +120,65 @@ export function ZonesPage() {
                   </span>
                 </button>
               </li>
-            ))}
+            );
+          })}
         </ul>
       )}
 
       <button
         type="button"
-        disabled={noneFree || !store.online.value}
-        onClick={() => setAdding(true)}
-        class="mt-4 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-edge text-label hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
+        disabled={noneFree || !online}
+        onClick={add}
+        class="mt-3 flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-edge text-label hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
       >
         <Plus size={18} aria-hidden />
         {noneFree ? 'Every output is in use' : 'Add a zone'}
       </button>
+    </div>
+  );
 
-      <AddZoneSheet open={adding} onClose={() => setAdding(false)} />
-      <EditZoneSheet zone={editing} onClose={() => setEditing(null)} />
+  return (
+    <>
+      <p class="mb-4 text-secondary text-text-muted md:hidden">
+        The number is the output the solenoid is wired to. It cannot change, and numbers can skip.
+      </p>
+
+      {tablet ? (
+        <div class="flex min-h-0 flex-1 flex-col gap-4 landscape:grid landscape:grid-cols-2 landscape:grid-rows-[minmax(0,1fr)]">
+          {list}
+          <section
+            aria-label="Zone details"
+            class="shrink-0 overflow-y-auto rounded-lg border border-edge bg-glass p-4 landscape:max-h-full landscape:self-start"
+          >
+            {selection.kind === 'new' ? (
+              <>
+                <h2 class="mb-4 text-heading">Add a zone</h2>
+                <AddZoneForm key="new" onDone={() => setSelection({ kind: 'none' })} />
+              </>
+            ) : selectedZone ? (
+              <>
+                <h2 class="mb-4 text-heading">Edit zone</h2>
+                <EditZoneForm
+                  key={selectedZone.id}
+                  zone={selectedZone}
+                  closeOnSave={false}
+                  onDone={() => setSelection({ kind: 'none' })}
+                />
+              </>
+            ) : (
+              <p class="py-8 text-center text-body text-text-muted">
+                Choose a zone to edit it, or add a new one.
+              </p>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
+          {list}
+          <AddZoneSheet open={sheetAdding} onClose={() => setSheetAdding(false)} />
+          <EditZoneSheet zone={sheetZone} onClose={() => setSheetZone(null)} />
+        </>
+      )}
     </>
   );
 }

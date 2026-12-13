@@ -15,13 +15,21 @@ export function AppShell({
   fill = false,
 }: {
   children: ComponentChildren;
-  /** The page fills the window and does not scroll itself (the Dashboard: the zone list scrolls inside its card). */
-  fill?: boolean;
+  /**
+   * The page fills the window and does not scroll itself, so a list inside it scrolls in its own
+   * card and the page ends a set distance above the tab bar. True is for every screen size.
+   * 'Tablet' is from tablet width up only, and a phone scrolls the whole page as usual.
+   */
+  fill?: boolean | 'Tablet';
 }) {
   return (
     <div
       class={`flex min-h-dvh flex-col overflow-x-hidden bg-page font-sans text-body text-text ${
-        fill ? 'fixed inset-0 overflow-hidden' : ''
+        fill === 'Tablet'
+          ? 'md:fixed md:inset-0 md:overflow-hidden'
+          : fill
+            ? 'fixed inset-0 overflow-hidden'
+            : ''
       }`}
     >
       <DevBadge />

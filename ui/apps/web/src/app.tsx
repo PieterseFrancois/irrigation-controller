@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { AppShell } from './layout/AppShell';
-import { Route, currentRoute } from './lib/router';
+import { Route, currentRoute, settingsLocation } from './lib/router';
+import { SettingsPage } from './lib/settingsRoute';
 import { Dashboard } from './pages/Dashboard';
 import { Gallery } from './pages/Gallery';
 import { Placeholder } from './pages/Placeholder';
@@ -22,9 +23,19 @@ function Page() {
   }
 }
 
+/**
+ * Which pages fill the window and keep a set gap above the tab bar, with their lists scrolling
+ * inside cards: the Dashboard everywhere, and the zones list from tablet width up.
+ */
+function fillFor(route: Route, settingsPage: SettingsPage): boolean | 'Tablet' {
+  if (route === Route.Dashboard) return true;
+  if (route === Route.Settings && settingsPage === SettingsPage.Zones) return 'Tablet';
+  return false;
+}
+
 export function App() {
   return (
-    <AppShell fill={currentRoute.value === Route.Dashboard}>
+    <AppShell fill={fillFor(currentRoute.value, settingsLocation.value.page)}>
       <Page />
     </AppShell>
   );

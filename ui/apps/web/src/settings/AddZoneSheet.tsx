@@ -19,7 +19,8 @@ export function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
-function AddZoneForm({ onDone }: { onDone: () => void }) {
+/** The fields of the add form. It is shown in a sheet on a phone and in a panel on a tablet. */
+export function AddZoneForm({ onDone }: { onDone: () => void }) {
   const [output, setOutput] = useState<number | undefined>();
   const [name, setName] = useState('');
   const [touched, setTouched] = useState(false);
