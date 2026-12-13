@@ -19,7 +19,12 @@ export type SheetProps = {
   footer?: ComponentChildren;
 };
 
-/** A panel from the bottom of the screen, for choosing or editing one thing. */
+/**
+ * A panel for choosing or editing one thing. On a phone it comes up from the bottom of the screen
+ * and can be dragged down to close. From tablet width up it is a centred dialog with all its
+ * corners rounded, because a panel stuck to the bottom of a wide screen is far from where the
+ * person is looking, and there is no drag handle.
+ */
 export function Sheet({ open, onClose, title, subtitle, lead, children, footer }: SheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDialogElement>(null);
@@ -66,16 +71,16 @@ export function Sheet({ open, onClose, title, subtitle, lead, children, footer }
       onClose={onClose}
       labelledBy={titleId}
       dialogRef={panel}
-      class="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[90dvh] w-full max-w-full overflow-y-auto rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-dialog md:max-w-[640px] md:px-6"
+      class="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[90dvh] w-full max-w-full overflow-y-auto rounded-t-sheet border border-b-0 border-edge bg-green-shadow px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-dialog md:inset-y-0 md:m-auto md:h-fit md:max-h-[85dvh] md:max-w-[520px] md:rounded-sheet md:border-b md:px-6 md:pt-5 md:pb-6"
     >
-      {/* The handle. Drag it down to close. The tall hit area makes it easy to grab. */}
+      {/* The handle, phone only. Drag it down to close. The tall hit area makes it easy to grab. */}
       <div
         aria-hidden
         onPointerDown={onDragStart}
         onPointerMove={onDragMove}
         onPointerUp={onDragEnd}
         onPointerCancel={onDragEnd}
-        class="-mx-4 -mt-2 mb-1 flex cursor-grab touch-none justify-center py-3 active:cursor-grabbing md:-mx-6"
+        class="-mx-4 -mt-2 mb-1 flex cursor-grab touch-none justify-center py-3 active:cursor-grabbing md:hidden"
       >
         <div class="h-1 w-10 rounded-full bg-edge" />
       </div>
