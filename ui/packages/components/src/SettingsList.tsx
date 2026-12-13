@@ -27,6 +27,8 @@ export function SettingsSection({
 
 export type SettingsRowProps = {
   icon?: IconComponent;
+  /** A colour for the icon, for example a water source's own colour. Default is the text colour. */
+  iconColour?: string;
   title: string;
   /** One line under the title. */
   subtitle?: string;
@@ -48,6 +50,7 @@ export type SettingsRowProps = {
  */
 export function SettingsRow({
   icon: Icon,
+  iconColour,
   title,
   subtitle,
   value,
@@ -61,6 +64,7 @@ export function SettingsRow({
       {Icon ? (
         <span
           aria-hidden
+          style={iconColour ? { color: iconColour } : undefined}
           class="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-glass"
         >
           <Icon size={20} />
@@ -83,6 +87,7 @@ export function SettingsRow({
           {Icon ? (
             <span
               aria-hidden
+              style={iconColour ? { color: iconColour } : undefined}
               class="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-glass"
             >
               <Icon size={20} />

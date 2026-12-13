@@ -55,6 +55,30 @@ describe('SettingsRow', () => {
     expect(link.textContent).toContain('8');
   });
 
+  it('colours the icon when given a colour, in a link and in a row with a control', async () => {
+    await act(() =>
+      render(
+        <>
+          <SettingsRow icon={Clock} iconColour="#9dd3ff" title="Mains" href="#/x" />
+          <SettingsRow
+            icon={Clock}
+            iconColour="#d4f26b"
+            title="Flow"
+            control={<Toggle checked={false} onChange={vi.fn()} label="Flow" />}
+          />
+          <SettingsRow icon={Clock} title="Plain" href="#/y" />
+        </>,
+        host,
+      ),
+    );
+    const boxes = [...host.querySelectorAll<HTMLElement>('span[aria-hidden="true"]')].filter((e) =>
+      e.querySelector('svg'),
+    );
+    expect(boxes[0]?.style.color).toBe('#9dd3ff');
+    expect(boxes[1]?.style.color).toBe('#d4f26b');
+    expect(boxes[2]?.style.color).toBe('');
+  });
+
   it('is a button when given a click handler', async () => {
     const onClick = vi.fn();
     await act(() =>
