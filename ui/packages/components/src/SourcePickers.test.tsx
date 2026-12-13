@@ -38,7 +38,7 @@ describe('IconPicker', () => {
     );
     expect(named('CloudRain').getAttribute('aria-label')).toBe('CloudRain, used by Tank');
     expect(named('CloudRain').getAttribute('aria-disabled')).toBe('true');
-    expect(host.textContent).toContain('Greyed choices are used by Tank.');
+    expect(host.textContent).not.toContain('greyed out');
     await act(() => named('CloudRain').click());
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -76,6 +76,7 @@ describe('ColourPicker', () => {
       ),
     );
     expect(named('Lime').getAttribute('aria-label')).toBe('Lime, used by Tank');
+    expect(named('Lime').querySelector('svg')).not.toBeNull();
     await act(() => named('Lime').click());
     expect(onChange).not.toHaveBeenCalled();
   });

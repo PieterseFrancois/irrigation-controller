@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { CloudRain, Container, Droplet, Droplets, Waves } from 'lucide-preact';
+import { CloudRain, Container, Droplet, Droplets, Faucet, Waves } from 'lucide-preact';
 import type { IconComponent } from './Button';
 
 /**
@@ -12,6 +12,7 @@ export const SOURCE_ICONS: Record<string, IconComponent> = {
   CloudRain,
   Waves,
   Container,
+  Faucet,
 };
 
 export const SOURCE_ICON_NAMES = Object.keys(SOURCE_ICONS);

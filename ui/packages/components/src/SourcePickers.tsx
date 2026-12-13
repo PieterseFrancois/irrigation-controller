@@ -1,21 +1,10 @@
 // SPDX-License-Identifier: MIT
-import { Check } from 'lucide-preact';
+import { Check, Lock } from 'lucide-preact';
 import { pressable } from './interactive';
 import { SOURCE_ICONS, SourceIcon } from './SourceIcon';
 
 /** For a choice the other source already has: the other source's name, by choice value. */
 export type TakenBy = Record<string, string>;
-
-/** What to say about greyed choices: "Greyed choices are used by Mains." */
-function takenNote(taken: TakenBy): string | undefined {
-  const names = [...new Set(Object.values(taken))];
-  return names.length > 0 ? `Greyed choices are used by ${names.join(' and ')}.` : undefined;
-}
-
-function Note({ taken }: { taken: TakenBy }) {
-  const text = takenNote(taken);
-  return text ? <p class="mt-2 text-secondary text-text-muted">{text}</p> : null;
-}
 
 /** Choose one of the water icons. An icon the other source has is greyed out and cannot be chosen. */
 export function IconPicker({
@@ -50,7 +39,7 @@ export function IconPicker({
                 chosen
                   ? 'bg-light-fill text-on-light'
                   : by
-                    ? 'cursor-not-allowed bg-glass text-text-muted opacity-40'
+                    ? 'cursor-not-allowed! border-2 border-dashed border-text-muted bg-glass text-text-muted opacity-50'
                     : 'bg-glass text-text'
               }`}
             >
@@ -59,7 +48,6 @@ export function IconPicker({
           );
         })}
       </div>
-      <Note taken={taken} />
     </div>
   );
 }
@@ -100,14 +88,17 @@ export function ColourPicker({
               style={{ backgroundColor: c.value }}
               class={`grid size-12 place-items-center rounded-full text-on-light ${pressable} ${
                 chosen ? 'ring-2 ring-offset-2 ring-text ring-offset-green-deep' : ''
-              } ${by ? 'cursor-not-allowed opacity-30' : ''}`}
+              } ${by ? 'cursor-not-allowed! border-2 border-dashed border-text opacity-60' : ''}`}
             >
-              {chosen ? <Check size={22} aria-hidden /> : null}
+              {chosen ? (
+                <Check size={22} aria-hidden />
+              ) : by ? (
+                <Lock size={18} aria-hidden />
+              ) : null}
             </button>
           );
         })}
       </div>
-      <Note taken={taken} />
     </div>
   );
 }
