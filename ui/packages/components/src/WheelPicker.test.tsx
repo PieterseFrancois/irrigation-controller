@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
+import { useState } from 'preact/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WheelPicker, type WheelOption } from './WheelPicker';
 
@@ -79,4 +80,65 @@ describe('WheelPicker', () => {
     });
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('moves one row for each notch of a mouse wheel, however far it would have scrolled', async () => {
+    const seen: number[] = [];
+    await act(() => render(<Held start={5} seen={seen} />, host));
+    const wheel = (deltaY: number) =>
+      act(() => {
+        box().dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+      });
+    await wheel(300); // a big spin is still one row
+    expect(seen).toEqual([7]);
+    await wheel(-300);
+    expect(seen).toEqual([7, 5]);
+    await wheel(-300);
+    expect(seen).toEqual([7, 5, 4]);
+  });
+
+  it('adds up small trackpad nudges before moving a row', async () => {
+    const seen: number[] = [];
+    await act(() => render(<Held start={5} seen={seen} />, host));
+    const wheel = (deltaY: number) =>
+      act(() => {
+        box().dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+      });
+    await wheel(10);
+    await wheel(10);
+    expect(seen).toEqual([]);
+    await wheel(25);
+    expect(seen).toEqual([7]);
+  });
+
+  it('puts the chosen row exactly in the middle after it has moved', async () => {
+    const seen: number[] = [];
+    const scrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = scrollTo;
+    await act(() => render(<Held start={5} seen={seen} />, host));
+    await act(() => {
+      box().dispatchEvent(
+        new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }),
+      );
+    });
+    // Row 3 of 0 to 4 sits 3 rows down, and the request is always for an exact multiple of a row.
+    const last = scrollTo.mock.calls.at(-1)?.[0] as { top: number };
+    expect(last.top % 48).toBe(0);
+    expect(last.top).toBe(3 * 48);
+  });
 });
+
+/** The wheel with its value held by its owner, as on a real screen, recording each choice. */
+function Held({ start, seen }: { start: number; seen: number[] }) {
+  const [value, setValue] = useState(start);
+  return (
+    <WheelPicker
+      options={options}
+      value={value}
+      onChange={(v) => {
+        seen.push(v);
+        setValue(v);
+      }}
+      label="Output number"
+    />
+  );
+}

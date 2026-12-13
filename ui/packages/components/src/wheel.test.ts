@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
-import { clampIndex, indexAfterKey, indexFromScroll, scrollForIndex } from './wheel';
+import {
+  clampIndex,
+  indexAfterKey,
+  indexFromScroll,
+  opacityForDistance,
+  scrollForIndex,
+} from './wheel';
 
 describe('indexFromScroll', () => {
   it('rounds to the nearest row, and stays inside the list', () => {
@@ -13,6 +19,20 @@ describe('indexFromScroll', () => {
 
   it('round trips with scrollForIndex', () => {
     for (let i = 0; i < 10; i++) expect(indexFromScroll(scrollForIndex(i, 48), 48, 10)).toBe(i);
+  });
+});
+
+describe('opacityForDistance', () => {
+  it('is full in the middle and fades the further a row is, the same above and below', () => {
+    expect(opacityForDistance(0)).toBe(1);
+    expect(opacityForDistance(1)).toBeLessThan(1);
+    expect(opacityForDistance(2)).toBeLessThan(opacityForDistance(1));
+    expect(opacityForDistance(3)).toBeLessThan(opacityForDistance(2));
+    expect(opacityForDistance(-2)).toBe(opacityForDistance(2));
+  });
+
+  it('never fades away completely, so a far row can still be seen and tapped', () => {
+    expect(opacityForDistance(40)).toBeGreaterThan(0);
   });
 });
 

@@ -26,6 +26,8 @@ export type SegmentedSwitchProps<T extends string> = {
   /** Names the group for screen readers, for example "History view". */
   label: string;
   size?: SwitchSize;
+  /** Stretch across the whole width of the space, with equal segments. */
+  fill?: boolean;
 };
 
 /** Views of the same thing, such as Zones | Runs. Arrow keys move between segments. */
@@ -35,7 +37,11 @@ export function SegmentedSwitch<T extends string>({
   onChange,
   label,
   size = SwitchSize.Normal,
+  fill = false,
 }: SegmentedSwitchProps<T>) {
+  // A switch with pictures over its words is 64 px high, and rounded all the way, so the chosen
+  // segment sits inside the track with curves that match.
+  const tall = options.some((o) => o.icon);
   const selectedIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -59,7 +65,9 @@ export function SegmentedSwitch<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      class="inline-flex rounded-pill border border-edge bg-inset p-1"
+      class={`${fill ? 'flex w-full' : 'inline-flex'} ${
+        tall ? 'h-16 rounded-full' : 'rounded-pill'
+      } border border-edge bg-inset p-1`}
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
@@ -71,11 +79,19 @@ export function SegmentedSwitch<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
             style={selected && option.accent ? { background: option.accent } : undefined}
-            class={`${pressable} ${size === SwitchSize.Slim ? 'min-h-9' : 'min-h-touch'} min-w-touch flex-1 rounded-pill px-4 text-label ${
-              option.icon ? 'flex flex-col items-center justify-center gap-1 py-2' : ''
+            class={`${pressable} ${size === SwitchSize.Slim ? 'min-h-9' : 'min-h-touch'} min-w-0 flex-1 ${
+              tall ? 'rounded-full' : 'rounded-[calc(var(--radius-pill)-0.25rem)]'
+            } text-label ${
+              // With an icon the label sits under it: smaller, centred and never wrapped, so the
+              // three segments stay equal and as thin as the design.
+              option.icon
+                ? 'flex flex-col items-center justify-center gap-1 px-2 py-1.5 text-caption whitespace-nowrap'
+                : 'px-4'
             } ${
               selected
-                ? `${option.accent ? '' : 'bg-light-fill'} text-on-light`
+                ? option.accent
+                  ? 'text-text'
+                  : 'bg-light-fill text-on-light'
                 : 'text-text hover:bg-glass'
             }`}
           >

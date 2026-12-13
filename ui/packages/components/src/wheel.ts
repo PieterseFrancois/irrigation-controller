@@ -39,3 +39,12 @@ export function indexAfterKey(
       return undefined;
   }
 }
+
+/**
+ * How solid a row looks, by how many rows it is from the middle: full in the middle, then fading
+ * the further it is, so the numbers melt away towards the top and bottom of the wheel.
+ */
+export function opacityForDistance(rowsFromMiddle: number): number {
+  const steps = [1, 0.6, 0.32, 0.14];
+  return steps[Math.min(Math.abs(rowsFromMiddle), steps.length - 1)] ?? 0.14;
+}

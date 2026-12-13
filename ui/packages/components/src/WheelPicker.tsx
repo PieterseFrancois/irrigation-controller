@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { indexAfterKey, indexFromScroll, scrollForIndex } from './wheel';
+import {
+  clampIndex,
+  indexAfterKey,
+  indexFromScroll,
+  opacityForDistance,
+  scrollForIndex,
+} from './wheel';
 
 /** Each row is this many px high. The wheel shows five rows. */
 const ROW_PX = 48;
 const ROWS_SHOWN = 5;
+/** How far the wheel must be turned, in px of wheel travel, to move one row. */
+const WHEEL_STEP_PX = 40;
 
 export type WheelOption<T extends number | string> = { value: T; label: string };
 
@@ -37,13 +45,32 @@ export function WheelPicker<T extends number | string>({
   const [moving, setMoving] = useState<number | undefined>();
   const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const programmatic = useRef(false);
+  /** The live choice and what to do with it, for the wheel listener, which is set up once. */
+  const live = useRef<{ chosen: number; choose: (index: number) => void }>({
+    chosen,
+    choose: () => {},
+  });
+  const wheelCarry = useRef({ delta: 0, at: 0 });
+  const finish = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  /**
+   * Scroll so a row sits exactly in the middle. Only the last request counts, and when it has had
+   * time to finish the position is set exactly, so the chosen number is never left off centre.
+   */
   function goTo(index: number, smooth: boolean): void {
     const el = list.current;
     if (!el) return;
+    const top = scrollForIndex(clampIndex(index, options.length), ROW_PX);
     programmatic.current = true;
-    el.scrollTo({ top: scrollForIndex(index, ROW_PX), behavior: smooth ? 'smooth' : 'auto' });
-    setTimeout(() => (programmatic.current = false), smooth ? 350 : 0);
+    el.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+    clearTimeout(finish.current);
+    finish.current = setTimeout(
+      () => {
+        el.scrollTop = top;
+        programmatic.current = false;
+      },
+      smooth ? 380 : 0,
+    );
   }
 
   // Start with the chosen row in the middle, and follow it when the value changes from outside.
@@ -62,15 +89,41 @@ export function WheelPicker<T extends number | string>({
       setMoving(undefined);
       const option = options[index];
       if (option && index !== chosen) onChange(option.value);
+      goTo(index, true); // settle exactly on the row, whatever the swipe stopped at
     }, 120);
   }
 
   function choose(index: number, smooth = true): void {
     const option = options[index];
     if (!option) return;
+    // Known at once, so a quick second notch of the wheel starts from this row, not the old one.
+    live.current.chosen = index;
     goTo(index, smooth);
     if (index !== chosen) onChange(option.value);
   }
+
+  live.current = { chosen, choose };
+
+  // A mouse wheel moves one row a notch, however far the browser would have scrolled, so it does
+  // not race past the row wanted. A touch swipe keeps its own scrolling.
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const now = e.timeStamp;
+      const carry = wheelCarry.current;
+      // A pause starts afresh, and several small trackpad nudges add up to a row.
+      carry.delta = now - carry.at > 250 ? e.deltaY : carry.delta + e.deltaY;
+      carry.at = now;
+      if (Math.abs(carry.delta) < WHEEL_STEP_PX) return;
+      const step = carry.delta > 0 ? 1 : -1;
+      carry.delta = 0;
+      live.current.choose(live.current.chosen + step);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   function onKeyDown(e: KeyboardEvent): void {
     const next = indexAfterKey(e.key, chosen, options.length);
@@ -110,10 +163,10 @@ export function WheelPicker<T extends number | string>({
               role="option"
               aria-selected={index === chosen}
               onClick={() => choose(index)}
-              class={`flex cursor-pointer snap-center items-center justify-center tabular transition-all ${
-                selected ? 'text-hero' : 'text-subheading text-text-muted'
+              class={`flex cursor-pointer snap-center snap-always items-center justify-center tabular transition-all ${
+                selected ? 'text-title' : 'text-subheading text-text-muted'
               }`}
-              style={{ height: `${ROW_PX}px` }}
+              style={{ height: `${ROW_PX}px`, opacity: opacityForDistance(index - shown) }}
             >
               {option.label}
             </div>
