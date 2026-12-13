@@ -50,8 +50,10 @@ export function colourTakenBy(
 }
 
 export type DualOffImpact = {
-  /** Zones that can use the second source only. */
-  zones: number;
+  /** Zones limited to the second source. */
+  secondOnly: number;
+  /** Zones limited to the first source. Their limit is reset too. */
+  firstOnly: number;
   /** Schedules that run on the second source. */
   schedules: number;
 };
@@ -59,7 +61,8 @@ export type DualOffImpact = {
 /** What would change if the second source were turned off. */
 export function dualOffImpact(zones: Zone[], schedules: Schedule[]): DualOffImpact {
   return {
-    zones: zones.filter((z) => z.allowedWater === AllowedWater.SecondSourceOnly).length,
+    secondOnly: zones.filter((z) => z.allowedWater === AllowedWater.SecondSourceOnly).length,
+    firstOnly: zones.filter((z) => z.allowedWater === AllowedWater.FirstSourceOnly).length,
     schedules: schedules.filter((s) => s.sourceId === 2).length,
   };
 }
@@ -68,16 +71,24 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+function joinWords(parts: string[]): string {
+  return parts.length < 2
+    ? (parts[0] ?? '')
+    : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
 /** What turning off the second source does, in the user's own names. */
 export function dualOffText(impact: DualOffImpact, first: Source, second: Source): string {
   const parts: string[] = [];
-  if (impact.zones > 0) {
-    parts.push(`${plural(impact.zones, 'zone is', 'zones are')} set to ${second.name} only`);
+  if (impact.secondOnly > 0) {
+    parts.push(`${plural(impact.secondOnly, 'zone is', 'zones are')} set to ${second.name} only`);
+  }
+  if (impact.firstOnly > 0) {
+    parts.push(`${plural(impact.firstOnly, 'zone is', 'zones are')} set to ${first.name} only`);
   }
   if (impact.schedules > 0) {
     parts.push(`${plural(impact.schedules, 'schedule uses', 'schedules use')} ${second.name}`);
   }
-  const lead = parts.length > 0 ? `${parts.join(' and ')}. ` : '';
-  const everything = parts.length > 0 ? 'They will all use' : 'Everything will use';
-  return `${lead}${everything} ${first.name} instead, and zones will stop showing a water choice.`;
+  const lead = parts.length > 0 ? `${joinWords(parts)}. ` : '';
+  return `${lead}Every zone's water choice will be cleared and every schedule will use ${first.name}, and zones will stop showing a water choice.`;
 }

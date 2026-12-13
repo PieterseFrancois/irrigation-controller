@@ -70,22 +70,22 @@ describe('turning off the second source', () => {
   ] as Zone[];
   const schedules = [{ sourceId: 2 }, { sourceId: 1 }] as Schedule[];
 
-  it('counts what would change', () => {
-    expect(dualOffImpact(zones, schedules)).toEqual({ zones: 2, schedules: 1 });
+  it('counts what would change, including zones limited to the first source', () => {
+    expect(dualOffImpact(zones, schedules)).toEqual({ secondOnly: 2, firstOnly: 1, schedules: 1 });
   });
 
-  it('explains it with the sources own names', () => {
-    expect(dualOffText({ zones: 2, schedules: 1 }, first, second)).toBe(
-      '2 zones are set to Tank only and 1 schedule uses Tank. They will all use Mains instead, and zones will stop showing a water choice.',
+  it('explains all of it with the sources own names', () => {
+    expect(dualOffText({ secondOnly: 2, firstOnly: 1, schedules: 1 }, first, second)).toBe(
+      "2 zones are set to Tank only, 1 zone is set to Mains only and 1 schedule uses Tank. Every zone's water choice will be cleared and every schedule will use Mains, and zones will stop showing a water choice.",
     );
-    expect(dualOffText({ zones: 1, schedules: 0 }, first, second)).toContain(
-      '1 zone is set to Tank only. They',
+    expect(dualOffText({ secondOnly: 1, firstOnly: 0, schedules: 0 }, first, second)).toContain(
+      '1 zone is set to Tank only. Every zone',
     );
   });
 
   it('still makes sense when nothing depends on it', () => {
-    expect(dualOffText({ zones: 0, schedules: 0 }, first, second)).toBe(
-      'Everything will use Mains instead, and zones will stop showing a water choice.',
+    expect(dualOffText({ secondOnly: 0, firstOnly: 0, schedules: 0 }, first, second)).toBe(
+      "Every zone's water choice will be cleared and every schedule will use Mains, and zones will stop showing a water choice.",
     );
   });
 });
