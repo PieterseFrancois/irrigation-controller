@@ -21,3 +21,4 @@ export * from './Toggle';
 export * from './TextField';
 export * from './WheelPicker';
 export * from './NameField';
+export * from './SourcePickers';
