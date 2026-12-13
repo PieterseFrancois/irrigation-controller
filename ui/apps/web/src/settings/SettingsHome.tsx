@@ -95,7 +95,7 @@ export function SettingsHome() {
           <Notice tone={NoticeTone.Error}>{problem}</Notice>
         </div>
       ) : null}
-      <div class="md:grid md:grid-cols-2 md:items-start md:gap-x-6">
+      <div class="md:landscape:grid md:landscape:grid-cols-2 md:landscape:items-start md:landscape:gap-x-6">
         <SettingsSection label="Zones">
           <SettingsRow
             icon={LayoutGrid}
