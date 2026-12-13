@@ -5,6 +5,9 @@ import type {
   ApiErrorBody,
   Bypass,
   ClockInfo,
+  ControllerInfo,
+  Licence,
+  TimeZoneSetting,
   ErrorCode,
   ErrorParams,
   Limits,
@@ -63,7 +66,7 @@ export type ControllerEvent =
   | { type: 'run'; run: Run }
   | {
       type: 'config';
-      resource: 'Zones' | 'Sources' | 'Settings' | 'Schedules' | 'Map';
+      resource: 'Zones' | 'Sources' | 'Settings' | 'Schedules' | 'Map' | 'Controller';
       rev: number;
     };
 
@@ -102,6 +105,8 @@ export interface ControllerAdapter {
   sourceStatus(): Promise<SourceStatus[]>;
   nextSchedule(): Promise<Schedule | null>;
   clock(): Promise<ClockInfo>;
+  controllerInfo(): Promise<ControllerInfo>;
+  licences(): Promise<Licence[]>;
 
   // Configuration
   limits(): Promise<Limits>;
@@ -114,6 +119,7 @@ export interface ControllerAdapter {
   sources(): Promise<Source[]>;
   source(id: SourceId): Promise<Source>;
   updateSource(id: SourceId, patch: SourceUpdate, rev?: number): Promise<Source>;
+  setTimeZone(zone: TimeZoneSetting): Promise<ControllerInfo>;
   settings(): Promise<Settings>;
   updateSettings(patch: SettingsUpdate, rev?: number): Promise<Settings>;
   schedules(): Promise<Schedule[]>;

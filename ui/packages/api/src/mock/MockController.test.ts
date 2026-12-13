@@ -547,6 +547,49 @@ describe('valve supply', () => {
   });
 });
 
+describe('controller page', () => {
+  it('reports the controller, with a time zone that starts as South Africa', async () => {
+    const info = await mock.controllerInfo();
+    expect(info.timeZone).toEqual({ name: 'Africa/Johannesburg', posix: 'SAST-2' });
+    expect(info.wifi.ssid).toBeTruthy();
+    expect(info.serial).toMatch(/^IRR-/);
+    expect(info.uptimeSec).toBeGreaterThanOrEqual(0);
+  });
+
+  it('changes the time zone and announces it', async () => {
+    const seen: string[] = [];
+    mock.events((e) => {
+      if (e.type === 'config') seen.push(e.resource);
+    });
+    const info = await mock.setTimeZone({
+      name: 'Europe/London',
+      posix: 'GMT0BST,M3.5.0/1,M10.5.0',
+    });
+    expect(info.timeZone.name).toBe('Europe/London');
+    expect((await mock.controllerInfo()).timeZone.posix).toBe('GMT0BST,M3.5.0/1,M10.5.0');
+    expect(seen).toContain('Controller');
+  });
+
+  it('refuses a time zone with no name or a rule it cannot read', async () => {
+    await expect(mock.setTimeZone({ name: ' ', posix: 'SAST-2' })).rejects.toMatchObject({
+      status: 400,
+      field: 'name',
+    });
+    await expect(mock.setTimeZone({ name: 'Somewhere', posix: 'nonsense' })).rejects.toMatchObject({
+      status: 400,
+      field: 'posix',
+    });
+    expect((await mock.controllerInfo()).timeZone.name).toBe('Africa/Johannesburg');
+  });
+
+  it('lists the open source licences, each with its text', async () => {
+    const list = await mock.licences();
+    expect(list.length).toBeGreaterThanOrEqual(5);
+    expect(list[0]).toMatchObject({ name: 'Web server component', licence: 'MIT' });
+    expect(list.every((l) => l.text.includes(l.name))).toBe(true);
+  });
+});
+
 describe('controller faults', () => {
   const fault = (code: string) => ({
     id: code,

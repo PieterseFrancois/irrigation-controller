@@ -21,6 +21,9 @@ import {
   type ApiErrorBody,
   type Bypass,
   type ClockInfo,
+  type ControllerInfo,
+  type Licence,
+  type TimeZoneSetting,
   type Limits,
   type OutputInfo,
   type Override,
@@ -94,6 +97,10 @@ export class DeviceAdapter implements ControllerAdapter {
   alerts = () => this.get<Alert[]>('/alerts');
   sourceStatus = () => this.get<SourceStatus[]>('/sources/status');
   clock = () => this.get<ClockInfo>('/controller/clock');
+  controllerInfo = () => this.get<ControllerInfo>('/controller');
+  licences = () => this.get<Licence[]>('/licences');
+  setTimeZone = (zone: TimeZoneSetting) =>
+    this.request<ControllerInfo>('PUT', '/controller/timezone', zone);
 
   /** The device answers 204 when no schedule will run. */
   nextSchedule = async () => (await this.get<Schedule | undefined>('/schedules/next')) ?? null;

@@ -244,6 +244,33 @@ export type Override = { active: boolean; since?: number };
 export type SourceStatus = { id: SourceId; state: SourceState };
 export type ClockInfo = { now: number; clockValid: boolean; uptimeSec: number };
 
+export type WifiInfo = {
+  /** The name of the network the controller is joined to. */
+  ssid: string;
+  /** Signal strength in dBm. Closer to zero is stronger. */
+  rssi: number;
+};
+
+/** The controller's time zone: its name, and the POSIX rule that says when the clocks change. */
+export type TimeZoneSetting = { name: string; posix: string };
+
+/** What the Controller page shows. Read only, apart from the time zone. */
+export type ControllerInfo = {
+  wifi: WifiInfo;
+  ipAddress: string;
+  timeZone: TimeZoneSetting;
+  firmwareVersion: string;
+  esphomeVersion: string;
+  /** From the MAC address. */
+  serial: string;
+  uptimeSec: number;
+  /** Why the controller last restarted, for example "Power on". */
+  resetReason: string;
+};
+
+/** One open source component and its licence. The text is generated when the firmware is built. */
+export type Licence = { name: string; licence: string; text: string };
+
 export type StartOutcome = { outcome: 'Started' } | { outcome: 'Queued'; queueId: number };
 
 /**

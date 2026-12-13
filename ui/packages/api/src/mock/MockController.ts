@@ -31,6 +31,9 @@ import {
   type ApiErrorBody,
   type Bypass,
   type ClockInfo,
+  type ControllerInfo,
+  type Licence,
+  type TimeZoneSetting,
   type ErrorParams,
   type Limits,
   type OutputInfo,
@@ -53,7 +56,22 @@ import {
   type ZoneLastStart,
 } from '../types';
 import { checkName } from '../names';
+import { isPosixRule } from '../posix';
 import { DEMO_MAP_IMAGE, demoLayout } from './demoMap';
+
+/** Placeholder licence texts. The device generates the real ones when the firmware is built. */
+const SAMPLE_LICENCES: Licence[] = [
+  ['Web server component', 'MIT'],
+  ['JSON parser', 'MIT'],
+  ['Scheduler library', 'BSD 3-clause'],
+  ['Time zone database', 'Public domain'],
+  ['Network stack', 'Apache 2.0'],
+  ['UI icons', 'ISC'],
+].map(([name, licence]) => ({
+  name: name!,
+  licence: licence!,
+  text: `${name}\n\nLicence: ${licence}\n\nThis is sample text. The controller supplies the full licence text of each component.`,
+}));
 
 /** Search and filters switch on by themselves when the zones first go above this many. */
 export const AUTO_SEARCH_ABOVE_ZONES = 10;
@@ -130,6 +148,7 @@ export class MockController implements ControllerAdapter {
   private readonly lim: Limits;
   private readonly bypassTimeoutSec: number;
   private readonly bootedAt: number;
+  private timeZone: TimeZoneSetting = { name: 'Africa/Johannesburg', posix: 'SAST-2' };
 
   private sourceList: Source[] = [];
   private zoneList: Zone[] = [];
@@ -272,6 +291,42 @@ export class MockController implements ControllerAdapter {
       clockValid: true,
       uptimeSec: this.now() - this.bootedAt,
     }));
+
+  controllerInfo = () => this.respond((): ControllerInfo => this.info());
+
+  licences = () => this.respond((): Licence[] => structuredClone(SAMPLE_LICENCES));
+
+  setTimeZone = (zone: TimeZoneSetting) =>
+    this.respond((): ControllerInfo => {
+      const name = zone.name?.trim();
+      const posix = zone.posix?.trim();
+      if (!name || name.length > 64) {
+        fail(400, ErrorCode.InvalidValue, 'The time zone needs a name of up to 64 characters.', {
+          field: 'name',
+        });
+      }
+      if (!posix || posix.length > 64 || !isPosixRule(posix)) {
+        fail(400, ErrorCode.InvalidValue, 'That is not a valid time zone rule.', {
+          field: 'posix',
+        });
+      }
+      this.timeZone = { name, posix };
+      this.emit({ type: 'config', resource: 'Controller', rev: 0 });
+      return this.info();
+    });
+
+  private info(): ControllerInfo {
+    return {
+      wifi: { ssid: 'Home network', rssi: -58 },
+      ipAddress: '192.168.1.40',
+      timeZone: { ...this.timeZone },
+      firmwareVersion: '2.4.1',
+      esphomeVersion: '2026.4.0',
+      serial: 'IRR-0042-7731',
+      uptimeSec: this.now() - this.bootedAt,
+      resetReason: 'Power on',
+    };
+  }
 
   // ---- Configuration ----
 
