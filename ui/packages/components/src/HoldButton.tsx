@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { createHold, type Hold } from './hold';
 import { pressable } from './interactive';
 
+export enum HoldTone {
+  /** Neutral at rest and amber while held. For loosening a safety rule, such as the override. */
+  Caution = 'Caution',
+  /** Red outline and text, with a red fill while held. For a change that cannot be undone. */
+  Danger = 'Danger',
+}
+
 export type HoldButtonProps = {
+  tone?: HoldTone;
   /** What the button says at rest, for example "Hold to run both at once". */
   label: string;
   /** Runs once after the full hold. */
@@ -19,7 +27,13 @@ export type HoldButtonProps = {
 };
 
 /** A press and hold button for actions that must never happen by accident. */
-export function HoldButton({ label, onComplete, durationMs = 3000, alternative }: HoldButtonProps) {
+export function HoldButton({
+  label,
+  onComplete,
+  durationMs = 3000,
+  alternative,
+  tone = HoldTone.Caution,
+}: HoldButtonProps) {
   const [progress, setProgress] = useState(0);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
@@ -36,6 +50,7 @@ export function HoldButton({ label, onComplete, durationMs = 3000, alternative }
   useEffect(() => () => hold.cancel(), [hold]);
 
   const holding = progress > 0;
+  const danger = tone === HoldTone.Danger;
   return (
     <div>
       <button
@@ -58,13 +73,17 @@ export function HoldButton({ label, onComplete, durationMs = 3000, alternative }
         }}
         onBlur={() => hold.cancel()}
         aria-describedby="hold-hint"
-        class={`${pressable} relative flex h-13 min-h-touch w-full touch-none items-center justify-center gap-2 overflow-hidden rounded-pill border text-label select-none ${
-          holding ? 'border-warning text-warning' : 'border-edge text-text hover:bg-glass'
+        class={`${pressable} relative flex h-13 min-h-touch w-full touch-none items-center justify-center gap-2 overflow-hidden rounded-pill text-label select-none ${
+          danger
+            ? 'border-[1.5px] border-error text-error hover:bg-error-bg'
+            : holding
+              ? 'border border-warning text-warning'
+              : 'border border-edge text-text hover:bg-glass'
         }`}
       >
         <span
           aria-hidden
-          class="absolute inset-y-0 left-0 bg-warning/40"
+          class={`absolute inset-y-0 left-0 ${danger ? 'bg-error/40' : 'bg-warning/40'}`}
           style={{ width: `${progress * 100}%` }}
         />
         <span class="relative inline-flex items-center gap-2">
@@ -72,8 +91,8 @@ export function HoldButton({ label, onComplete, durationMs = 3000, alternative }
           {holding ? 'Keep holding' : label}
         </span>
       </button>
-      <p id="hold-hint" class="mt-2 text-secondary text-text-muted">
-        {holding ? 'Let go to cancel.' : `Press and hold for ${durationMs / 1000} seconds.`}
+      <p id="hold-hint" class="mt-2 text-center text-caption text-text-muted">
+        {holding ? 'Release to cancel' : `Press and hold for ${durationMs / 1000} seconds`}
       </p>
       <button
         type="button"
