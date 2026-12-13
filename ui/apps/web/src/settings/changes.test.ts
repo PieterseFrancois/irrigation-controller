@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { MockController } from '@irrigation/api';
 import { createResource } from '../store';
-import { changeSettings } from './changes';
+import { changeSettings, changeSource } from './changes';
 
 const NOW = 1_800_000_000;
 
@@ -43,5 +43,43 @@ describe('changeSettings', () => {
     expect(await changeSettings(deps, { searchAndFilters: true })).toBe(
       'Could not reach the controller.',
     );
+  });
+});
+
+describe('changeSource', () => {
+  async function sourceSetup() {
+    const mock = new MockController({ now: () => NOW });
+    const sources = createResource(() => mock.sources());
+    const outputs = createResource(() => mock.outputs());
+    await sources.refresh();
+    await outputs.refresh();
+    return { mock, sources, outputs, deps: { controller: mock, sources, outputs } };
+  }
+
+  it('saves, and shows the new value at once', async () => {
+    const { sources, deps } = await sourceSetup();
+    expect(await changeSource(deps, 2, { name: 'Grey water' })).toBeUndefined();
+    expect(sources.data.value?.find((s) => s.id === 2)?.name).toBe('Grey water');
+  });
+
+  it('refreshes the output list when the output moves', async () => {
+    const { sources, outputs, deps } = await sourceSetup();
+    const before = sources.data.value?.find((s) => s.id === 2)?.output;
+    expect(await changeSource(deps, 2, { output: 15 })).toBeUndefined();
+    const use = (n: number) => outputs.data.value?.find((o) => o.output === n)?.use;
+    expect(use(15)).toBe('Source');
+    if (before !== undefined) expect(use(before)).toBe('Free');
+  });
+
+  it('refuses a change made from an out of date copy, and reloads the newer one', async () => {
+    const { mock, sources, deps } = await sourceSetup();
+    await mock.updateSource(2, { name: 'Tank' }); // another phone changed it
+    expect(await changeSource(deps, 2, { name: 'Rain' })).toContain('changed somewhere else');
+    expect(sources.data.value?.find((s) => s.id === 2)?.name).toBe('Tank');
+  });
+
+  it("gives the controller's message when it refuses", async () => {
+    const { deps } = await sourceSetup();
+    expect(await changeSource(deps, 2, { output: 3 })).toBeTruthy();
   });
 });
