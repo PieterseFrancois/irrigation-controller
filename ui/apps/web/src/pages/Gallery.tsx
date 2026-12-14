@@ -6,6 +6,7 @@ import {
   BannerKind,
   Button,
   ButtonVariant,
+  DatePickerSheet,
   Dialog,
   DurationPicker,
   HoldButton,
@@ -17,6 +18,7 @@ import {
   SourceChip,
   SourceSlider,
   StatusBadge,
+  TimePickerSheet,
   ZoneFigure,
   ZoneRow,
 } from '@irrigation/components';
@@ -44,6 +46,10 @@ export function Gallery() {
   const [atOnce, setAtOnce] = useState('3');
   const [outcome, setOutcome] = useState('Nothing chosen yet');
   const [duration, setDuration] = useState(900);
+  const [pickTime, setPickTime] = useState(false);
+  const [pickDate, setPickDate] = useState(false);
+  const [pickedTime, setPickedTime] = useState('18:30');
+  const [pickedDate, setPickedDate] = useState('2026-12-12');
   const [water, setWater] = useState<1 | 2>(1);
   const [waterFree, setWaterFree] = useState<1 | 2>(1);
 
@@ -245,6 +251,33 @@ export function Gallery() {
             Up to 14, the zones you have set up. Schedules and the dashboard stop at this number.
           </p>
         </Sheet>
+      </Section>
+
+      <Section title="Time and date pickers">
+        <p class="text-secondary text-text-muted">
+          Chosen: {pickedDate} at {pickedTime}
+        </p>
+        <Button variant={ButtonVariant.Ghost} onClick={() => setPickTime(true)}>
+          Choose a time
+        </Button>
+        <Button variant={ButtonVariant.Ghost} onClick={() => setPickDate(true)}>
+          Choose a date
+        </Button>
+        <TimePickerSheet
+          open={pickTime}
+          onClose={() => setPickTime(false)}
+          title="Start time"
+          value={pickedTime}
+          minuteStep={5}
+          onConfirm={setPickedTime}
+        />
+        <DatePickerSheet
+          open={pickDate}
+          onClose={() => setPickDate(false)}
+          value={pickedDate}
+          today="2026-12-08"
+          onConfirm={setPickedDate}
+        />
       </Section>
 
       <Section title="Duration picker">

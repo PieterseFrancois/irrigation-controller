@@ -9,8 +9,10 @@ import {
 } from './wheel';
 
 /** Each row is this many px high. The wheel shows five rows. */
-const ROW_PX = 48;
-const ROWS_SHOWN = 5;
+export const WHEEL_ROW_PX = 48;
+export const WHEEL_ROWS_SHOWN = 5;
+const ROW_PX = WHEEL_ROW_PX;
+const ROWS_SHOWN = WHEEL_ROWS_SHOWN;
 /** How far the wheel must be turned, in px of wheel travel, to move one row. */
 const WHEEL_STEP_PX = 40;
 
@@ -22,6 +24,8 @@ export type WheelPickerProps<T extends number | string> = {
   onChange: (value: T) => void;
   /** Names the wheel for screen readers, for example "Output number". */
   label: string;
+  /** Draw the band round the chosen row. Turn it off when several wheels share one band. */
+  band?: boolean;
 };
 
 /**
@@ -34,6 +38,7 @@ export function WheelPicker<T extends number | string>({
   value,
   onChange,
   label,
+  band = true,
 }: WheelPickerProps<T>) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -137,11 +142,13 @@ export function WheelPicker<T extends number | string>({
   return (
     <div class="relative" style={{ height: `${ROWS_SHOWN * ROW_PX}px` }}>
       {/* The band the chosen row sits in. It lets every tap through. */}
-      <div
-        aria-hidden
-        class="pointer-events-none absolute inset-x-0 rounded-md border border-edge bg-glass"
-        style={{ top: `${pad}px`, height: `${ROW_PX}px` }}
-      />
+      {band ? (
+        <div
+          aria-hidden
+          class="pointer-events-none absolute inset-x-0 rounded-md border border-edge bg-glass"
+          style={{ top: `${pad}px`, height: `${ROW_PX}px` }}
+        />
+      ) : null}
       <div
         ref={list}
         id={id}
