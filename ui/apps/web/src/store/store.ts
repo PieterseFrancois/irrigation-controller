@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { batch, computed, signal } from '@preact/signals';
 import type {
+  ClockInfo,
+  ControllerInfo,
   Alert,
   Bypass,
   ControllerAdapter,
@@ -62,6 +64,9 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   const override = createResource<Override>(() => controller.override());
   const alerts = createResource<Alert[]>(() => controller.alerts());
   const sourceStatus = createResource<SourceStatus[]>(() => controller.sourceStatus());
+  const controllerInfo = createResource<ControllerInfo>(() => controller.controllerInfo());
+  /** Where the clock got its time from, and whether it is valid. */
+  const clock = createResource<ClockInfo>(() => controller.clock());
   const nextSchedule = createResource<Schedule | null>(() => controller.nextSchedule());
   /** What each zone was last started with. A zone that never ran has none. */
   const lastStarts = createResource<Map<number, LastStart>>(async () =>
@@ -84,6 +89,8 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     sourceStatus,
     nextSchedule,
     lastStarts,
+    controllerInfo,
+    clock,
   ];
 
   const connection = signal(Connection.Connecting);
@@ -97,6 +104,8 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   /** Controller time in seconds, updated every second. Countdowns read this. */
   const clockOffset = signal(0);
   const nowSec = signal(Math.floor(wallClock()));
+  /** Controller time, in seconds, of the last thing heard from it. Undefined until the first. */
+  const lastHeardAt = signal<number | undefined>(undefined);
 
   const zonesById = computed(() => new Map((zones.data.value ?? []).map((z) => [z.id, z])));
   const sourcesById = computed(() => new Map((sources.data.value ?? []).map((s) => [s.id, s])));
@@ -107,6 +116,13 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
 
   function refreshAll(): Promise<void[]> {
     return Promise.all(everything.map((r) => r.refresh()));
+  }
+
+  /** Read the clock again, for example after it was set by hand, and follow it from now on. */
+  async function syncClock(): Promise<void> {
+    await clock.refresh();
+    const info = clock.data.value;
+    if (info) clockOffset.value = info.now - wallClock();
   }
 
   function onConfig(resource: Extract<ControllerEvent, { type: 'config' }>['resource']): void {
@@ -129,6 +145,10 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
         break;
       case 'Map':
         void siteMap.refresh();
+        break;
+      case 'Controller':
+        void controllerInfo.refresh();
+        void syncClock();
         break;
     }
   }
@@ -196,6 +216,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
       batch(() => {
         connection.value = Connection.Online;
         apply(event);
+        lastHeardAt.value = Math.floor(wallClock() + clockOffset.value);
       });
       armWatchdog();
     });
@@ -223,6 +244,9 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     sourceStatus,
     nextSchedule,
     lastStarts,
+    controllerInfo,
+    clock,
+    lastHeardAt,
     connection,
     online,
     runsVersion,

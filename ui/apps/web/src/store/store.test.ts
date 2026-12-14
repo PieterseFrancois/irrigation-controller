@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AlertKind,
   AllowedWater,
+  ClockSource,
   MockController,
   SourceState,
   type Alert,
@@ -91,6 +92,39 @@ describe('loading', () => {
     await vi.waitFor(() => expect(store.activeSources.value).toHaveLength(2));
     await mock.updateSettings({ dualSource: false });
     await vi.waitFor(() => expect(store.activeSources.value.map((s) => s.id)).toEqual([1]));
+  });
+});
+
+describe('controller page data', () => {
+  it('loads the controller info, and notes when the controller was last heard', async () => {
+    const stream = manualStream();
+    const store = connect();
+    expect(store.lastHeardAt.value).toBeUndefined();
+    stream.send({ type: 'hello', now: START });
+    await vi.waitFor(() => expect(store.controllerInfo.data.value?.serial).toBeTruthy());
+    expect(store.lastHeardAt.value).toBe(START);
+    stream.send({ type: 'heartbeat' });
+    expect(store.lastHeardAt.value).toBeGreaterThanOrEqual(START);
+  });
+
+  it('reads the info again when the time zone changes', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.controllerInfo.data.value).toBeDefined());
+    await mock.setTimeZone({ name: 'Europe/London', posix: 'GMT0BST,M3.5.0/1,M10.5.0' });
+    await vi.waitFor(() =>
+      expect(store.controllerInfo.data.value?.timeZone.name).toBe('Europe/London'),
+    );
+  });
+});
+
+describe('the clock', () => {
+  it('follows the controllers clock when it is set by hand', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.clock.data.value?.source).toBe('Network'));
+    mock.setClockSource(ClockSource.Rtc);
+    await mock.setClock(START + 7200);
+    await vi.waitFor(() => expect(store.clock.data.value?.source).toBe('Manual'));
+    await vi.waitFor(() => expect(store.nowSec.value).toBeGreaterThanOrEqual(START + 7200));
   });
 });
 
