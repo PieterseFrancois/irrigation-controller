@@ -29,6 +29,7 @@ import { controller } from '../lib/controller';
 import { settingsPath } from '../lib/settingsRoute';
 import { store } from '../store';
 import { changeSettings } from './changes';
+import { SiteMapCard } from './MapSettings';
 import { MostZonesSheet, ReminderSheet } from './WateringSheets';
 import { HoldConfirmDialog } from './HoldConfirmDialog';
 import { OneAtATimeOffDialog } from './OneAtATimeOffDialog';
@@ -254,6 +255,7 @@ export function SettingsHome() {
               </p>
             ) : null}
           </SettingsSection>
+          <SiteMapCard />
         </div>
       </div>
 
