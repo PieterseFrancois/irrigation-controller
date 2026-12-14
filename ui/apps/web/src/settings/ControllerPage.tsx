@@ -15,6 +15,8 @@ import {
   signalQuality,
   uptimeText,
 } from './controllerModel';
+import { ChangeNetworkSheet } from './ChangeNetworkSheet';
+import { ControllerNameSheet } from './ControllerNameSheet';
 import { SetTimeSheet } from './SetTimeSheet';
 import { SignalBars } from './SignalBars';
 import { TimeZoneSheet } from './TimeZoneSheet';
@@ -48,6 +50,8 @@ export function ControllerPage() {
   const info = store.controllerInfo.data.value;
   const [choosingZone, setChoosingZone] = useState(false);
   const [settingTime, setSettingTime] = useState(false);
+  const [changingNetwork, setChangingNetwork] = useState(false);
+  const [naming, setNaming] = useState(false);
   const now = store.nowSec.value;
   const online = store.online.value;
   if (!info) return null;
@@ -79,6 +83,12 @@ export function ControllerPage() {
               }
             />
             <SettingsRow title="Address" value={info.ipAddress} />
+            <SettingsRow
+              title="Change network"
+              subtitle="Move the controller to another Wi-Fi"
+              onClick={() => setChangingNetwork(true)}
+              disabled={!online}
+            />
           </SettingsSection>
 
           <SettingsSection label="Time">
@@ -120,6 +130,13 @@ export function ControllerPage() {
         </div>
 
         <SettingsSection label="About">
+          <SettingsRow
+            title="Name"
+            subtitle="Helps you tell controllers apart"
+            value={info.name ?? 'Not named'}
+            onClick={() => setNaming(true)}
+            disabled={!online}
+          />
           <SettingsRow title="Firmware" value={info.firmwareVersion} />
           <SettingsRow title="ESPHome" value={info.esphomeVersion} />
           <SettingsRow title="Serial number" value={info.serial} />
@@ -130,6 +147,8 @@ export function ControllerPage() {
       </div>
       <SetTimeSheet open={settingTime} onClose={() => setSettingTime(false)} />
       <TimeZoneSheet open={choosingZone} onClose={() => setChoosingZone(false)} />
+      <ChangeNetworkSheet open={changingNetwork} onClose={() => setChangingNetwork(false)} />
+      <ControllerNameSheet open={naming} onClose={() => setNaming(false)} />
     </>
   );
 }
