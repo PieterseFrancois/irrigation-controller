@@ -66,7 +66,7 @@ function TimeZoneForm({ onDone }: { onDone: () => void }) {
         ref={list}
         role="radiogroup"
         aria-label="Time zone"
-        class="mt-2 max-h-[40vh] overflow-y-auto"
+        class="mt-2 max-h-[40vh] overflow-y-auto [scrollbar-color:rgb(255_255_255/0.28)_transparent] [scrollbar-width:thin]"
       >
         {shown.length === 0 ? (
           <p class="py-6 text-center text-body text-text-muted">No city matches that.</p>
@@ -80,7 +80,7 @@ function TimeZoneForm({ onDone }: { onDone: () => void }) {
                 role="radio"
                 aria-checked={isChosen}
                 onClick={() => setChosen(zone.name)}
-                class="flex min-h-touch w-full cursor-pointer items-center gap-3 border-b border-edge py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+                class="flex min-h-touch w-full cursor-pointer items-center gap-3 border-b border-edge px-2 py-2 text-left hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
               >
                 <span class="min-w-0 flex-1 text-subheading">{timeZoneLabel(zone, now)}</span>
                 {isChosen ? <Check size={18} aria-hidden class="shrink-0" /> : null}
