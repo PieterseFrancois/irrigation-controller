@@ -135,6 +135,23 @@ describe('the list on a phone', () => {
     expect(text()).toContain('Running now, zone 1 of 2');
     expect(host.querySelector('article')?.className).toContain('border-recycled');
   });
+
+  it('shows the Upcoming tab, with the runs by day and what is not listed', async () => {
+    await add('Front lawns', '18:30');
+    await add('Greenhouse mist', '12:00', { enabled: false });
+    await store.schedules.refresh();
+    await show();
+    await click(
+      [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+        (r) => r.textContent === 'Upcoming',
+      ),
+    );
+    expect(text()).toContain('Today');
+    expect(text()).toContain('18:30');
+    expect(text()).toContain('Front lawns');
+    expect(text()).toContain('Greenhouse mist is paused, so it is not listed.');
+    expect(text()).not.toContain('12:00');
+  });
 });
 
 describe('switching a schedule', () => {
@@ -170,13 +187,18 @@ describe('switching a schedule', () => {
 });
 
 describe('the list on a tablet', () => {
-  it('shows the schedules as rows', async () => {
+  it('shows the next seven days and the schedules as rows', async () => {
     hoisted.tablet = true;
     await add('Back lawns', '05:00');
     await add('Front lawns', '18:30');
     await store.schedules.refresh();
     await show();
+    expect(text()).toContain('Next 7 days');
     expect(text()).toContain('Your schedules');
+    expect(text()).toContain('Today');
+    expect(host.querySelectorAll('section[aria-label="Next 7 days"] li').length).toBeGreaterThan(7);
     expect(host.querySelectorAll('article')).toHaveLength(2);
+    // There are no tabs: both are on the page.
+    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
   });
 });

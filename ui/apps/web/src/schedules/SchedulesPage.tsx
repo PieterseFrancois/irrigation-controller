@@ -1,22 +1,30 @@
 // SPDX-License-Identifier: MIT
 import { CalendarDays, Plus } from 'lucide-preact';
 import { useState } from 'preact/hooks';
-import { Toast } from '@irrigation/components';
+import { SegmentedSwitch, Toast } from '@irrigation/components';
 import { PageHeader } from '../layout/PageHeader';
 import { useIsTablet } from '../lib/media';
 import { schedulesPath } from '../lib/schedulesRoute';
 import { store } from '../store';
+import { NextSevenDays } from './NextSevenDays';
 import { ScheduleCard } from './ScheduleCard';
 import { ScheduleRow } from './ScheduleRow';
+import { UpcomingList } from './UpcomingList';
 import { scheduleView, type ViewContext } from './scheduleView';
 import { scheduleToast, switchSchedule } from './schedulesState';
+
+const TABS = [
+  { value: 'Schedules', label: 'Schedules' },
+  { value: 'Upcoming', label: 'Upcoming' },
+];
 
 const addClass =
   'inline-flex h-11 min-w-touch items-center justify-center gap-2 rounded-pill border border-edge px-5 text-label hover:bg-glass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text';
 
-/** The Schedules page: every schedule, as cards on a phone and rows on a tablet. */
+/** The Schedules page: every schedule, and what is coming up. */
 export function SchedulesPage() {
   const tablet = useIsTablet();
+  const [tab, setTab] = useState('Schedules');
   const [problem, setProblem] = useState<string | undefined>();
   const schedules = store.schedules.data.value;
   const online = store.online.value;
@@ -105,6 +113,13 @@ export function SchedulesPage() {
       <>
         {header}
         <div class="flex flex-col gap-6">
+          <NextSevenDays
+            schedules={schedules}
+            sources={ctx.sources}
+            dualSource={dualSource}
+            nowSec={ctx.nowSec}
+            posix={posix}
+          />
           <section aria-label="Your schedules">
             <h2 class="mb-2 px-1 text-overline text-text-muted uppercase">Your schedules</h2>
             {problemNote}
@@ -128,17 +143,33 @@ export function SchedulesPage() {
   return (
     <>
       {header}
-      {problemNote}
-      <div class="flex flex-col gap-3">
-        {views.map(({ s, view }) => (
-          <ScheduleCard
-            key={s.id}
-            view={view}
-            disabled={!online}
-            onSwitch={(on) => void onSwitch(s.id, on)}
-          />
-        ))}
+      <div class="mb-4">
+        <SegmentedSwitch options={TABS} value={tab} onChange={setTab} label="Schedules view" fill />
       </div>
+      {tab === 'Upcoming' ? (
+        <UpcomingList
+          schedules={schedules}
+          zones={store.zonesById.value}
+          sources={ctx.sources}
+          dualSource={dualSource}
+          nowSec={ctx.nowSec}
+          posix={posix}
+        />
+      ) : (
+        <>
+          {problemNote}
+          <div class="flex flex-col gap-3">
+            {views.map(({ s, view }) => (
+              <ScheduleCard
+                key={s.id}
+                view={view}
+                disabled={!online}
+                onSwitch={(on) => void onSwitch(s.id, on)}
+              />
+            ))}
+          </div>
+        </>
+      )}
       {toastEl}
     </>
   );
