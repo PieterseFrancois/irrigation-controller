@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { AppShell } from './layout/AppShell';
-import { Route, currentRoute, settingsLocation } from './lib/router';
+import { Route, currentRoute, historyLocation, settingsLocation } from './lib/router';
 import { SettingsPage } from './lib/settingsRoute';
+import { HistoryPage } from './history/HistoryPage';
 import { Dashboard } from './pages/Dashboard';
 import { Gallery } from './pages/Gallery';
 import { Placeholder } from './pages/Placeholder';
@@ -16,7 +17,7 @@ function Page() {
     case Route.Schedules:
       return <Schedules />;
     case Route.History:
-      return <Placeholder title="History" note="Zones and runs, the water card and totals." />;
+      return <HistoryPage />;
     case Route.Settings:
       return <Settings />;
     case Route.Components:
@@ -29,10 +30,18 @@ function Page() {
 
 /**
  * Which pages fill the window and keep a set gap above the tab bar, with their lists scrolling
- * inside cards: the Dashboard everywhere, and the zones list from tablet width up.
+ * inside cards: the Dashboard everywhere, the zones list from tablet width up, and the History
+ * zones tab from tablet width up, and the History runs tab and a zone's history everywhere, so
+ * their tops stay put while the runs scroll.
  */
-function fillFor(route: Route, settingsPage: SettingsPage): boolean | 'Tablet' {
+function fillFor(
+  route: Route,
+  settingsPage: SettingsPage,
+  historyPage: string,
+): boolean | 'Tablet' {
   if (route === Route.Dashboard) return true;
+  if (route === Route.History && historyPage === 'Zones') return 'Tablet';
+  if (route === Route.History && historyPage !== 'Zones') return true;
   if (route === Route.Settings && settingsPage === SettingsPage.Zones) return 'Tablet';
   return false;
 }
@@ -48,7 +57,9 @@ export function App() {
     );
   }
   return (
-    <AppShell fill={fillFor(currentRoute.value, settingsLocation.value.page)}>
+    <AppShell
+      fill={fillFor(currentRoute.value, settingsLocation.value.page, historyLocation.value.page)}
+    >
       <Page />
     </AppShell>
   );

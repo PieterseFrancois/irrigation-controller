@@ -19,17 +19,20 @@ export function AppShell({
    * The page fills the window and does not scroll itself, so a list inside it scrolls in its own
    * card and the page ends a set distance above the tab bar. True is for every screen size.
    * 'Tablet' is from tablet width up only, and a phone scrolls the whole page as usual.
+   * 'Wide' is a tablet held sideways only: upright and on a phone the page scrolls as usual.
    */
-  fill?: boolean | 'Tablet';
+  fill?: boolean | 'Tablet' | 'Wide';
 }) {
   return (
     <div
       class={`flex min-h-dvh flex-col overflow-x-hidden bg-page font-sans text-body text-text ${
         fill === 'Tablet'
           ? 'md:fixed md:inset-0 md:overflow-hidden'
-          : fill
-            ? 'fixed inset-0 overflow-hidden'
-            : ''
+          : fill === 'Wide'
+            ? 'md:landscape:fixed md:landscape:inset-0 md:landscape:overflow-hidden'
+            : fill
+              ? 'fixed inset-0 overflow-hidden'
+              : ''
       }`}
     >
       <DevBadge />
