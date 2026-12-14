@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 import { Plus } from 'lucide-preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { AllowedWater, type Zone } from '@irrigation/api';
 import { SearchField, SourceIcon } from '@irrigation/components';
 import { matchesSearch } from '../dashboard/zoneFilter';
 import { restrictedSource } from '../dashboard/model';
 import { useIsTablet } from '../lib/media';
 import { useScrollFade } from '../lib/scrollFade';
+import { settingsPath } from '../lib/settingsRoute';
 import { store } from '../store';
 import { AddZoneForm, AddZoneSheet } from './AddZoneSheet';
 import { EditZoneForm, EditZoneSheet } from './EditZoneSheet';
@@ -58,6 +59,7 @@ export function ZonesPage() {
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [sheetZone, setSheetZone] = useState<Zone | null>(null);
   const [sheetAdding, setSheetAdding] = useState(false);
+  const [added, setAdded] = useState<Zone | undefined>();
   const noneFree = freeOutputs(outputs).length === 0;
   const online = store.online.value;
 
@@ -166,7 +168,13 @@ export function ZonesPage() {
             {selection.kind === 'new' ? (
               <>
                 <h2 class="mb-4 text-heading">Add a zone</h2>
-                <AddZoneForm key="new" onDone={() => setSelection({ kind: 'none' })} />
+                <AddZoneForm
+                  key="new"
+                  onDone={(zone) => {
+                    setSelection({ kind: 'none' });
+                    setAdded(zone);
+                  }}
+                />
               </>
             ) : selectedZone ? (
               <>
@@ -188,10 +196,48 @@ export function ZonesPage() {
       ) : (
         <>
           {list}
-          <AddZoneSheet open={sheetAdding} onClose={() => setSheetAdding(false)} />
+          <AddZoneSheet
+            open={sheetAdding}
+            onClose={(zone) => {
+              setSheetAdding(false);
+              if (zone) setAdded(zone);
+            }}
+          />
           <EditZoneSheet zone={sheetZone} onClose={() => setSheetZone(null)} />
         </>
       )}
+      <ZoneAddedToast zone={added} onDismiss={() => setAdded(undefined)} />
     </>
+  );
+}
+
+/** How long the "Zone added" line stays before it goes by itself. */
+const TOAST_MS = 8000;
+
+/**
+ * After a zone is added to a controller that has a site map: it is not on the map yet, and Place now
+ * opens the editor. It goes by itself after a few seconds.
+ */
+function ZoneAddedToast({ zone, onDismiss }: { zone: Zone | undefined; onDismiss: () => void }) {
+  const hasMap = store.siteMap.data.value?.present === true;
+  useEffect(() => {
+    if (!zone) return;
+    const timer = setTimeout(onDismiss, TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [zone]);
+  if (!zone || !hasMap) return null;
+  return (
+    <div
+      role="status"
+      class="fixed inset-x-4 bottom-[calc(69px+16px+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-pill bg-light-fill px-5 py-3 text-on-light shadow-dialog"
+    >
+      <span class="text-label">Zone {zone.output} added, not on the map yet</span>
+      <a
+        href={settingsPath.map}
+        class="inline-flex min-h-touch shrink-0 items-center text-label underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-light"
+      >
+        Place now
+      </a>
+    </div>
   );
 }

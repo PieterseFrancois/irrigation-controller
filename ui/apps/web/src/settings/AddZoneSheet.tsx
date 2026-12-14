@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { ChevronRight } from 'lucide-preact';
 import { useState } from 'preact/hooks';
-import { AllowedWater, checkName } from '@irrigation/api';
+import { AllowedWater, checkName, type Zone } from '@irrigation/api';
 import { Button, NameField, Sheet } from '@irrigation/components';
 import { controller } from '../lib/controller';
 import { store } from '../store';
@@ -11,7 +11,14 @@ import { describeError } from './model';
 import { nameProblem } from './zoneModel';
 
 /** Add a zone: which output it is wired to, what to call it, and which water it may use. */
-export function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AddZoneSheet({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  /** Called when the sheet closes. It gets the zone if one was added. */
+  onClose: (added?: Zone) => void;
+}) {
   return (
     <Sheet open={open} onClose={onClose} title="Add a zone">
       {open ? <AddZoneForm onDone={onClose} /> : null}
@@ -20,7 +27,7 @@ export function AddZoneSheet({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 /** The fields of the add form. It is shown in a sheet on a phone and in a panel on a tablet. */
-export function AddZoneForm({ onDone }: { onDone: () => void }) {
+export function AddZoneForm({ onDone }: { onDone: (added?: Zone) => void }) {
   const [output, setOutput] = useState<number | undefined>();
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState(true);
@@ -52,7 +59,7 @@ export function AddZoneForm({ onDone }: { onDone: () => void }) {
       // The controller's own announcement may already have put the zone in the list.
       store.zones.update((list) => (list.some((z) => z.id === zone.id) ? list : [...list, zone]));
       void store.outputs.refresh();
-      onDone();
+      onDone(zone);
     } catch (error) {
       setProblem(describeError(error));
       void store.outputs.refresh(); // someone may have taken that output

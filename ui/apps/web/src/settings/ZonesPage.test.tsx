@@ -106,6 +106,10 @@ describe('ZonesPage', () => {
     expect(
       store.zones.data.value?.some((z) => z.name === 'Vegetable patch' && z.output === 11),
     ).toBe(true);
+    // The controller has a site map, so the new zone says it is not on it yet and offers the editor.
+    const toast = host.querySelector('[role="status"]');
+    expect(toast?.textContent).toContain('Zone 11 added, not on the map yet');
+    expect(toast?.querySelector('a')?.getAttribute('href')).toBe('#/settings/map');
   });
 
   it('says why a name is not allowed and keeps Add zone off', async () => {
