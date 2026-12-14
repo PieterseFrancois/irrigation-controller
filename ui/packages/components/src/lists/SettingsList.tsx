@@ -2,8 +2,8 @@
 import { ChevronRight } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
-import type { IconComponent } from './Button';
-import { pressable } from './interactive';
+import type { IconComponent } from '../buttons/Button';
+import { pressable } from '../logic/interactive';
 
 /** A group of settings: a small label over a card of rows. */
 export function SettingsSection({

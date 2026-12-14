@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { useState } from 'preact/hooks';
-import { Button } from './Button';
+import { Button } from '../buttons/Button';
 import { Sheet } from './Sheet';
-import { WHEEL_ROWS_SHOWN, WHEEL_ROW_PX, WheelPicker } from './WheelPicker';
+import { WHEEL_ROWS_SHOWN, WHEEL_ROW_PX, WheelPicker } from '../inputs/WheelPicker';
 
 export type TimePickerSheetProps = {
   open: boolean;

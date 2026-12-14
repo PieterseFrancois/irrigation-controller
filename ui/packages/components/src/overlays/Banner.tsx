@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { TriangleAlert } from 'lucide-preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export enum BannerKind {
   /** Solid error fill. Says what is wrong and that the app is retrying. */

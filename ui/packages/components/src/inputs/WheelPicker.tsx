@@ -6,7 +6,7 @@ import {
   indexFromScroll,
   opacityForDistance,
   scrollForIndex,
-} from './wheel';
+} from '../logic/wheel';
 
 /** Each row is this many px high. The wheel shows five rows. */
 export const WHEEL_ROW_PX = 48;

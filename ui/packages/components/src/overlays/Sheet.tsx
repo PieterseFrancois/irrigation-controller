@@ -2,9 +2,9 @@
 import { X } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef } from 'preact/hooks';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 import { Modal } from './Modal';
-import { shouldDismiss } from './sheetDrag';
+import { shouldDismiss } from '../logic/sheetDrag';
 
 export type SheetProps = {
   open: boolean;

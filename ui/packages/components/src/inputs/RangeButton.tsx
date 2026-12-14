@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Calendar, Check, ChevronDown, X } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type RangeOption<T extends string> = { value: T; label: string; description: string };
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { ComponentChildren } from 'preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export enum SwitchSize {
   /** Segments 44 px high, the minimum touch size. */

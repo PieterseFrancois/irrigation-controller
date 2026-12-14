@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Check, Pencil, X } from 'lucide-preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type NameFieldProps = {
   /** The small word over the box, for example "Name". */

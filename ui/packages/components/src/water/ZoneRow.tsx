@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { ChevronRight } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type ZoneRowProps = {
   /** The fixed output number. It is never reused for another zone. */

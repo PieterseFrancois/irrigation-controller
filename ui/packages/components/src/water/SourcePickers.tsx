@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { Check, Lock } from 'lucide-preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 import { SOURCE_ICONS, SourceIcon } from './SourceIcon';
 
 /** For a choice the other source already has: the other source's name, by choice value. */

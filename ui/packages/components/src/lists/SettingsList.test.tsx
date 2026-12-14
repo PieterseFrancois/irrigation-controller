@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import { Clock } from 'lucide-preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsRow, SettingsSection } from './SettingsList';
-import { Toggle } from './Toggle';
+import { Toggle } from '../buttons/Toggle';
 
 let host: HTMLElement;
 beforeEach(() => {

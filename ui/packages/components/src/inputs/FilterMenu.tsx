@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Check, ChevronDown } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type FilterOption<T extends string> = {
   value: T;

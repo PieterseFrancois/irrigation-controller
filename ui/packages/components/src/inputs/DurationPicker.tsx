@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { Clock, Minus, Plus } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { bigFigure, chipColumns, stepDuration } from './duration';
-import { pressable } from './interactive';
+import { bigFigure, chipColumns, stepDuration } from '../logic/duration';
+import { pressable } from '../logic/interactive';
 
 export type DurationPickerProps = {
   valueSec: number;

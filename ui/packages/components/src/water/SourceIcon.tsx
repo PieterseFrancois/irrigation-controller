@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { CloudRain, Container, Droplet, Droplets, Faucet, Waves } from 'lucide-preact';
-import type { IconComponent } from './Button';
+import type { IconComponent } from '../buttons/Button';
 
 /**
  * The water icons a source can use. A source stores one of these names. The first is the default.

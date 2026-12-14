@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Button } from './Button';
+import { Button } from '../buttons/Button';
 import {
   addMonths,
   longDateLabel,
@@ -11,10 +11,10 @@ import {
   monthShortName,
   parseIso,
   shortDateLabel,
-} from './calendar';
-import { pressable } from './interactive';
+} from '../logic/calendar';
+import { pressable } from '../logic/interactive';
 import { Sheet } from './Sheet';
-import { WheelPicker } from './WheelPicker';
+import { WheelPicker } from '../inputs/WheelPicker';
 
 export type DatePickerSheetProps = {
   open: boolean;

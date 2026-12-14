@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Search, X } from 'lucide-preact';
 import { useRef } from 'preact/hooks';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type SearchFieldProps = {
   value: string;

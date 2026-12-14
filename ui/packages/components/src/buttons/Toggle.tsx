@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { Check } from 'lucide-preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export type ToggleProps = {
   checked: boolean;

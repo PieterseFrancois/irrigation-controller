@@ -2,8 +2,8 @@
 import { Check, Lock, TriangleAlert } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { SourceId } from '@irrigation/api';
-import { createHold, type Hold } from './hold';
-import { pressable } from './interactive';
+import { createHold, type Hold } from '../logic/hold';
+import { pressable } from '../logic/interactive';
 import { SourceIcon } from './SourceIcon';
 
 export type SourceChoice = {

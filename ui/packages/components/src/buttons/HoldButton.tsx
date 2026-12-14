@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { Hourglass } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { createHold, type Hold } from './hold';
-import { pressable } from './interactive';
+import { createHold, type Hold } from '../logic/hold';
+import { pressable } from '../logic/interactive';
 
 export enum HoldTone {
   /** Neutral at rest and amber while held. For loosening a safety rule, such as the override. */

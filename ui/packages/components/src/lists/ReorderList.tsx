@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dropIndex, movedTooFar, moveKey, shiftFor, type Key } from './reorder';
+import { dropIndex, movedTooFar, moveKey, shiftFor, type Key } from '../logic/reorder';
 
 export type ReorderListProps<T> = {
   items: T[];

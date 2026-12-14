@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Check, Info, SkipForward, Square, TriangleAlert } from 'lucide-preact';
 import { RunResult } from '@irrigation/api';
-import type { IconComponent } from './Button';
+import type { IconComponent } from '../buttons/Button';
 
 type Look = { label: string; Icon: IconComponent; colour: string };
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Info, TriangleAlert } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export enum NoticeTone {
   /** An outlined amber card: something is armed or needs care, for example the bypass. */

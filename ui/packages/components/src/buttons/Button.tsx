@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { ComponentChildren, ComponentType } from 'preact';
-import { pressable } from './interactive';
+import { pressable } from '../logic/interactive';
 
 export enum ButtonVariant {
   /** Light fill. One per screen or sheet. */
