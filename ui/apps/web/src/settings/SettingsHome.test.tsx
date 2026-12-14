@@ -97,11 +97,15 @@ describe('Settings home, water sources', () => {
     expect(host.textContent).toContain('Recycled');
   });
 
-  it('tells the person zones can be limited to one source, in the first sources own name', async () => {
+  it('tells the person zones can be limited to one source, and where to set it', async () => {
     await show();
-    expect(host.textContent).toContain(
-      'Zones can be limited to one source, for example Mains only.',
-    );
+    expect(host.textContent).toContain('Zones can be limited to one source. Set this per zone.');
+  });
+
+  it('says the override is temporary and how long to hold, and no more', async () => {
+    await show();
+    expect(host.textContent).toContain('Temporary. Press and hold for 3 seconds.');
+    expect(host.textContent).not.toContain('A warning shows on every page');
   });
 
   it('asks before turning off one source at a time, and needs a longer hold than the override', async () => {

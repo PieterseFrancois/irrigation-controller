@@ -235,7 +235,7 @@ export function SettingsHome() {
                 ) : (
                   <HoldButton
                     tone={HoldTone.Amber}
-                    hint="Temporary. Press and hold for 3 seconds. A warning shows on every page until you clear it."
+                    hint="Temporary. Press and hold for 3 seconds."
                     label="Hold to run both at once"
                     onComplete={() => void runBoth()}
                     alternative={{
@@ -249,10 +249,7 @@ export function SettingsHome() {
             {settings?.dualSource ? (
               <p class="flex items-start gap-2 py-4 text-secondary text-text-muted">
                 <Info size={18} aria-hidden class="mt-0.5 shrink-0" />
-                <span>
-                  Zones can be limited to one source, for example{' '}
-                  {first?.name ?? 'the first source'} only. Set this per zone.
-                </span>
+                <span>Zones can be limited to one source. Set this per zone.</span>
               </p>
             ) : null}
           </SettingsSection>
