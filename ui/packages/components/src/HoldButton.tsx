@@ -7,12 +7,16 @@ import { pressable } from './interactive';
 export enum HoldTone {
   /** Neutral at rest and amber while held. For loosening a safety rule, such as the override. */
   Caution = 'Caution',
+  /** Amber outline and text at rest, for an action that is temporary but needs care. */
+  Amber = 'Amber',
   /** Red outline and text, with a red fill while held. For a change that cannot be undone. */
   Danger = 'Danger',
 }
 
 export type HoldButtonProps = {
   tone?: HoldTone;
+  /** What to say under the button at rest. Default: how long to hold. */
+  hint?: string;
   /** What the button says at rest, for example "Hold to run both at once". */
   label: string;
   /** Runs once after the full hold. */
@@ -33,6 +37,7 @@ export function HoldButton({
   durationMs = 3000,
   alternative,
   tone = HoldTone.Caution,
+  hint,
 }: HoldButtonProps) {
   const [progress, setProgress] = useState(0);
   const completeRef = useRef(onComplete);
@@ -51,6 +56,7 @@ export function HoldButton({
 
   const holding = progress > 0;
   const danger = tone === HoldTone.Danger;
+  const amber = tone === HoldTone.Amber;
   return (
     <div>
       <button
@@ -76,9 +82,11 @@ export function HoldButton({
         class={`${pressable} relative flex h-13 min-h-touch w-full touch-none items-center justify-center gap-2 overflow-hidden rounded-pill text-label select-none ${
           danger
             ? 'border-[1.5px] border-error text-error hover:bg-error-bg'
-            : holding
-              ? 'border border-warning text-warning'
-              : 'border border-edge text-text hover:bg-glass'
+            : amber
+              ? 'border-[1.5px] border-warning text-warning hover:bg-warning-bg'
+              : holding
+                ? 'border border-warning text-warning'
+                : 'border border-edge text-text hover:bg-glass'
         }`}
       >
         <span
@@ -92,7 +100,9 @@ export function HoldButton({
         </span>
       </button>
       <p id="hold-hint" class="mt-2 text-center text-caption text-text-muted">
-        {holding ? 'Release to cancel' : `Press and hold for ${durationMs / 1000} seconds`}
+        {holding
+          ? 'Release to cancel'
+          : (hint ?? `Press and hold for ${durationMs / 1000} seconds`)}
       </p>
       <button
         type="button"

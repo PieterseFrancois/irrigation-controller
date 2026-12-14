@@ -17,6 +17,7 @@ import {
   ButtonVariant,
   Dialog,
   HoldButton,
+  HoldTone,
   Notice,
   NoticeTone,
   SettingsRow,
@@ -220,6 +221,8 @@ export function SettingsHome() {
                   </div>
                 ) : (
                   <HoldButton
+                    tone={HoldTone.Amber}
+                    hint="Temporary. Press and hold for 3 seconds. A warning shows on every page until you clear it."
                     label="Hold to run both at once"
                     onComplete={() => void runBoth()}
                     alternative={{
