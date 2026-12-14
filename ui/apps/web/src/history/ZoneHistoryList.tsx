@@ -5,7 +5,7 @@ import { SearchField, ZoneRow } from '@irrigation/components';
 import { useScrollFade } from '../lib/scrollFade';
 import { SortMenu } from './SortMenu';
 import { historyPath } from '../lib/historyRoute';
-import { matchesSearch } from '../dashboard/zoneFilter';
+import { matchesSearch } from '../dashboard/zones/zoneFilter';
 import {
   HistoryRange,
   Measure,

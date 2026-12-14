@@ -2,7 +2,7 @@
 import { useEffect } from 'preact/hooks';
 import { FilterMenu, SearchField } from '@irrigation/components';
 import type { QueueItem, RunningItem, Zone } from '@irrigation/api';
-import { useIsTablet } from '../lib/media';
+import { useIsTablet } from '../../lib/media';
 import { FILTERS, effectiveFilter, filterCounts } from './zoneFilter';
 import { searchFilter, searchQuery } from './zoneSearchState';
 

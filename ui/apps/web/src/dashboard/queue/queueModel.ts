@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { Limits, QueueItem, RunningItem, Settings, Source, SourceId } from '@irrigation/api';
-import { willQueue } from './startModel';
+import { willQueue } from '../startModel';
 
 export type QueueEstimate = {
   id: number;

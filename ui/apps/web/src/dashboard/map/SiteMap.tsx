@@ -4,10 +4,10 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SourceChip, SourceChipSize } from '@irrigation/components';
 import type { MapZone, Zone } from '@irrigation/api';
-import { controller } from '../lib/controller';
-import { LOOKS, PictureLook, resolveLook, usePictureLook } from '../lib/pictureLook';
-import { remainingSec, store } from '../store';
-import { ZoneStateKind, formatClock, zoneState, type ZoneState } from './model';
+import { controller } from '../../lib/controller';
+import { LOOKS, PictureLook, resolveLook, usePictureLook } from '../../lib/pictureLook';
+import { remainingSec, store } from '../../store';
+import { ZoneStateKind, formatClock, zoneState, type ZoneState } from '../model';
 import {
   LabelDetail,
   ZoneLine,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { Schedule, Source, Zone } from '@irrigation/api';
-import { formatDuration } from './model';
+import { formatDuration } from '../model';
 
 /**
  * Is the next run close enough to remind about? From the reminder time before it until it starts.

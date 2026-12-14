@@ -9,19 +9,19 @@ import {
   SwitchSize,
   ZoneRow,
 } from '@irrigation/components';
-import { useIsTablet } from '../lib/media';
-import { useScrollFade } from '../lib/scrollFade';
-import { useTwoColumns } from '../lib/useTwoColumns';
-import { LoadStatus, remainingSec, store } from '../store';
-import { MapLegend } from './MapLegend';
-import { MapView, chooseView, chosenView, currentView } from './mapView';
-import { NoMap } from './NoMap';
-import { SetupCompact } from './SetupChecklist';
+import { useIsTablet } from '../../lib/media';
+import { useScrollFade } from '../../lib/scrollFade';
+import { useTwoColumns } from '../../lib/useTwoColumns';
+import { LoadStatus, remainingSec, store } from '../../store';
+import { MapLegend } from '../map/MapLegend';
+import { MapView, chooseView, chosenView, currentView } from '../map/mapView';
+import { NoMap } from '../map/NoMap';
+import { SetupCompact } from '../checklist/SetupChecklist';
 import { ZoneSearchBar } from './ZoneSearchBar';
 import { clearSearch, searchFilter, searchQuery } from './zoneSearchState';
 import { effectiveFilter, filterCounts, visibleZones } from './zoneFilter';
-import { SiteMap } from './SiteMap';
-import { hideSetup, setupHidden } from './setupState';
+import { SiteMap } from '../map/SiteMap';
+import { hideSetup, setupHidden } from '../checklist/setupState';
 import {
   ZoneStateKind,
   formatClock,
@@ -29,7 +29,7 @@ import {
   zoneCaption,
   zoneState,
   type ZoneState,
-} from './model';
+} from '../model';
 import type { Source, Zone } from '@irrigation/api';
 
 /** What goes on the right of a zone row. State is always a word or a figure, never colour alone. */

@@ -3,9 +3,9 @@ import { Square } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError } from '@irrigation/api';
 import { Button, ButtonVariant, Dialog } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { store } from '../store';
-import { stopAllSummary } from './model';
+import { controller } from '../../lib/controller';
+import { store } from '../../store';
+import { stopAllSummary } from '../model';
 
 /**
  * Asks once more before Stop all, so it cannot be hit by accident. The Stop all button comes first

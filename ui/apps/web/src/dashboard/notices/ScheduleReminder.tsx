@@ -4,9 +4,9 @@ import { ChevronDown, Clock, X } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ApiError } from '@irrigation/api';
 import { Button, ButtonSize, ButtonVariant } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { useIsTablet } from '../lib/media';
-import { store } from '../store';
+import { controller } from '../../lib/controller';
+import { useIsTablet } from '../../lib/media';
+import { store } from '../../store';
 import { countdownText, reminderSecondsLeft, runSummary, runTimeLabel } from './reminderModel';
 
 /**

@@ -4,16 +4,16 @@ import { Play } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError, SourceState, type SourceId, type Zone } from '@irrigation/api';
 import { Button, DurationPicker, SourceSlider, type SourceChoice } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { store } from '../store';
-import { controllerFault, formatDuration } from './model';
+import { controller } from '../../lib/controller';
+import { store } from '../../store';
+import { controllerFault, formatDuration } from '../model';
 import {
   allowedSources,
   defaultStart,
   doneAtLabel,
   effectiveSource,
   willQueue,
-} from './startModel';
+} from '../startModel';
 
 function sourceDetail(open: boolean): string {
   return open ? 'Open, in use' : 'Valve closed';

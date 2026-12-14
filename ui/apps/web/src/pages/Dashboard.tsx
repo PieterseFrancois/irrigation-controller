@@ -5,15 +5,15 @@ import type { Zone } from '@irrigation/api';
 import { Button, ButtonSize, ButtonVariant } from '@irrigation/components';
 import { useIsTablet, useIsWideLayout } from '../lib/media';
 import { PageHeader } from '../layout/PageHeader';
-import { StatusPanel } from '../dashboard/StatusPanel';
-import { DashboardNotices } from '../dashboard/DashboardNotices';
-import { ScheduleReminder } from '../dashboard/ScheduleReminder';
-import { SetupChecklist } from '../dashboard/SetupChecklist';
-import { needsSetup } from '../dashboard/setupModel';
+import { StatusPanel } from '../dashboard/status/StatusPanel';
+import { DashboardNotices } from '../dashboard/notices/DashboardNotices';
+import { ScheduleReminder } from '../dashboard/notices/ScheduleReminder';
+import { SetupChecklist } from '../dashboard/checklist/SetupChecklist';
+import { needsSetup } from '../dashboard/checklist/setupModel';
 import { store } from '../store';
-import { StopAllDialog } from '../dashboard/StopAllDialog';
-import { ZonePanel, ZoneSheet } from '../dashboard/ZoneDetail';
-import { ZonesCard } from '../dashboard/ZonesCard';
+import { StopAllDialog } from '../dashboard/status/StopAllDialog';
+import { ZonePanel, ZoneSheet } from '../dashboard/zones/ZoneDetail';
+import { ZonesCard } from '../dashboard/zones/ZonesCard';
 
 export function Dashboard() {
   const [selected, setSelected] = useState<Zone | null>(null);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { Limits, Settings } from '@irrigation/api';
-import { maxZonesAtOnceAllowed } from '../dashboard/queueModel';
+import { maxZonesAtOnceAllowed } from '../dashboard/queue/queueModel';
 
 export type ReminderMinutes = Settings['nextRunReminderMin'];
 

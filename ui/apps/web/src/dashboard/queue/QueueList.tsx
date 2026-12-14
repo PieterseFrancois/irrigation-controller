@@ -10,9 +10,9 @@ import {
   SourceChip,
   SourceChipSize,
 } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { store } from '../store';
-import { formatDuration } from './model';
+import { controller } from '../../lib/controller';
+import { store } from '../../store';
+import { formatDuration } from '../model';
 import { maxZonesAtOnceAllowed } from './queueModel';
 
 const roundButton =

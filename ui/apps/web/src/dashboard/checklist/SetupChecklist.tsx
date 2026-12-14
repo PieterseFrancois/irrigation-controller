@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Check, ChevronRight } from 'lucide-preact';
 import { Button } from '@irrigation/components';
-import { settingsPath } from '../lib/settingsRoute';
+import { settingsPath } from '../../lib/settingsRoute';
 import { SetupStatus, optionalLeftLabel, setupSteps, type SetupStep } from './setupModel';
 
 /** Each step goes to the Settings page where it is done. */

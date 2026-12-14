@@ -4,11 +4,11 @@ import { ChevronDown, Circle, Hourglass, Square } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SourceChip, SourceIcon } from '@irrigation/components';
 import { SourceState } from '@irrigation/api';
-import { controller } from '../lib/controller';
-import { useIsTablet } from '../lib/media';
-import { remainingSec, store } from '../store';
-import { formatClock, statusSummary } from './model';
-import { QueueList } from './QueueList';
+import { controller } from '../../lib/controller';
+import { useIsTablet } from '../../lib/media';
+import { remainingSec, store } from '../../store';
+import { formatClock, statusSummary } from '../model';
+import { QueueList } from '../queue/QueueList';
 import { clamp, isTap, settlesOpen } from './panelDrag';
 
 /**

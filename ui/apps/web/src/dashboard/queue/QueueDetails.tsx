@@ -3,11 +3,11 @@ import { Clock, X } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError, type QueueItem } from '@irrigation/api';
 import { Button, ButtonVariant, SourceChip } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { store } from '../store';
-import { durationFigure } from './model';
+import { controller } from '../../lib/controller';
+import { store } from '../../store';
+import { durationFigure } from '../model';
 import { estimateQueue, queuePosition } from './queueModel';
-import { clockTime } from './startModel';
+import { clockTime } from '../startModel';
 
 /** A waiting zone: which water, its place in the queue, how long it will run, and when. */
 export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () => void }) {

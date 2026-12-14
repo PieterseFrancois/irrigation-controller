@@ -2,7 +2,7 @@
 import { Contrast, Info } from 'lucide-preact';
 import { useRef } from 'preact/hooks';
 import { MapShape, type MapPoint, type MapZone, type Zone } from '@irrigation/api';
-import { labelPoint, polygonPath } from '../dashboard/mapModel';
+import { labelPoint, polygonPath } from '../dashboard/map/mapModel';
 import { LOOKS, resolveLook, usePictureLook } from '../lib/pictureLook';
 import {
   BOX_HANDLES,

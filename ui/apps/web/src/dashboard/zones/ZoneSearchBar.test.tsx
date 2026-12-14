@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AllowedWater, type QueueItem, type RunningItem, type Zone } from '@irrigation/api';
 
-vi.mock('../lib/media', () => ({ useIsTablet: () => true }));
+vi.mock('../../lib/media', () => ({ useIsTablet: () => true }));
 
 import { ZoneSearchBar } from './ZoneSearchBar';
 import { ZoneFilter } from './zoneFilter';

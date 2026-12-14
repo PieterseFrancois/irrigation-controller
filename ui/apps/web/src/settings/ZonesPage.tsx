@@ -3,7 +3,7 @@ import { Plus } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 import { AllowedWater, type Zone } from '@irrigation/api';
 import { SearchField, SourceIcon } from '@irrigation/components';
-import { matchesSearch } from '../dashboard/zoneFilter';
+import { matchesSearch } from '../dashboard/zones/zoneFilter';
 import { restrictedSource } from '../dashboard/model';
 import { useIsTablet } from '../lib/media';
 import { useScrollFade } from '../lib/scrollFade';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { LayoutDashboard, Plus } from 'lucide-preact';
 import { Button, ButtonVariant } from '@irrigation/components';
-import { settingsPath } from '../lib/settingsRoute';
+import { settingsPath } from '../../lib/settingsRoute';
 import { MapView, chooseView } from './mapView';
 
 /** The Map tab before any picture has been uploaded. The list works fine without one. */

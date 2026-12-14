@@ -2,7 +2,7 @@
 import { Info } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { store } from '../store';
+import { store } from '../../store';
 
 /** One line of the key: a small sample drawn the way the map draws it, and its words. */
 function Entry({ swatch, children }: { swatch: string; children: ComponentChildren }) {

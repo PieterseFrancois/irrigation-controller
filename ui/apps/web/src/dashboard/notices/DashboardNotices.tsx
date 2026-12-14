@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Notice, NoticeTone } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { store } from '../store';
+import { controller } from '../../lib/controller';
+import { store } from '../../store';
 import { alertTone, bypassMessage, canClearFault, secondsLeft } from './bannerModel';
 
 /**

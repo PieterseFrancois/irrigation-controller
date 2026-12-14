@@ -3,9 +3,9 @@ import { Square } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 import { ApiError, type RunningItem, type Zone } from '@irrigation/api';
 import { Button, ButtonVariant, SourceChip } from '@irrigation/components';
-import { controller } from '../lib/controller';
-import { remainingSec, store } from '../store';
-import { runProgress, splitClock } from './model';
+import { controller } from '../../lib/controller';
+import { remainingSec, store } from '../../store';
+import { runProgress, splitClock } from '../model';
 
 /** A running zone: which water, the time left, how far through it is, and a way to stop it. */
 export function RunDetails({

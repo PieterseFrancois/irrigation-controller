@@ -3,11 +3,11 @@ import { X } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import type { Zone } from '@irrigation/api';
 import { Sheet } from '@irrigation/components';
-import { store } from '../store';
-import { QueueDetails } from './QueueDetails';
-import { RunDetails } from './RunDetails';
+import { store } from '../../store';
+import { QueueDetails } from '../queue/QueueDetails';
+import { RunDetails } from '../status/RunDetails';
 import { StartForm } from './StartForm';
-import { ZoneStateKind, allowedWaterLabel, zoneState } from './model';
+import { ZoneStateKind, allowedWaterLabel, zoneState } from '../model';
 
 /** The number tile that names a zone at the top of its sheet or panel. */
 function ZoneTile({ output }: { output: number }) {

@@ -21,8 +21,8 @@ const box = (zoneId: number, x: number) => ({
   ],
 });
 
-vi.mock('../lib/controller', () => ({ controller: { mapImageUrl: () => 'garden.png' } }));
-vi.mock('../store', async () => {
+vi.mock('../../lib/controller', () => ({ controller: { mapImageUrl: () => 'garden.png' } }));
+vi.mock('../../store', async () => {
   const { signal } = await import('@preact/signals');
   return {
     remainingSec: () => 0,
@@ -38,7 +38,7 @@ vi.mock('../store', async () => {
   };
 });
 
-import { store } from '../store';
+import { store } from '../../store';
 import { SiteMap } from './SiteMap';
 
 let host: HTMLElement;

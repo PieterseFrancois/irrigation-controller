@@ -7,9 +7,9 @@ import { AllowedWater, RepeatType, type Schedule, type Zone } from '@irrigation/
 
 const hoisted = vi.hoisted(() => ({ tablet: { value: false }, skipNext: vi.fn() }));
 
-vi.mock('../lib/media', () => ({ useIsTablet: () => hoisted.tablet.value }));
-vi.mock('../lib/controller', () => ({ controller: { skipNext: hoisted.skipNext } }));
-vi.mock('../store', async () => {
+vi.mock('../../lib/media', () => ({ useIsTablet: () => hoisted.tablet.value }));
+vi.mock('../../lib/controller', () => ({ controller: { skipNext: hoisted.skipNext } }));
+vi.mock('../../store', async () => {
   const { signal } = await import('@preact/signals');
   return {
     store: {
@@ -24,7 +24,7 @@ vi.mock('../store', async () => {
 });
 
 import { ApiError, ErrorCode } from '@irrigation/api';
-import { store } from '../store';
+import { store } from '../../store';
 import { ScheduleReminder, dismissedRunAt } from './ScheduleReminder';
 
 type Sig<T> = { value: T };
