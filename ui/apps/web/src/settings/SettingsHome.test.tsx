@@ -160,6 +160,15 @@ describe('Settings home, water sources', () => {
   });
 });
 
+describe('Settings home, controller', () => {
+  it('links to the controller page, showing its firmware and whether it is online', async () => {
+    await show();
+    const link = host.querySelector<HTMLAnchorElement>('a[href="#/settings/controller"]')!;
+    expect(link.textContent).toContain('Firmware 2.4.1');
+    expect(link.textContent).toContain('Online');
+  });
+});
+
 describe('Settings home, watering', () => {
   it('shows the cap and the reminder time on their rows', async () => {
     await show();

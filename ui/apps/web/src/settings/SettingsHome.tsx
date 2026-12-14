@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {
   Clock,
+  Cpu,
   Droplet,
   Info,
   LayoutGrid,
@@ -44,6 +45,7 @@ export function SettingsHome() {
   const online = store.online.value;
 
   const sources = store.sources.data.value;
+  const info = store.controllerInfo.data.value;
   const [first, second] = [sources?.find((s) => s.id === 1), sources?.find((s) => s.id === 2)];
   const [confirmingDualOff, setConfirmingDualOff] = useState(false);
   const [confirmingOverride, setConfirmingOverride] = useState(false);
@@ -141,6 +143,15 @@ export function SettingsHome() {
               value={settings ? reminderRowLabel(settings.nextRunReminderMin) : undefined}
               onClick={() => setChoosing('reminder')}
               disabled={!settings || !online}
+            />
+          </SettingsSection>
+          <SettingsSection label="Controller">
+            <SettingsRow
+              icon={Cpu}
+              title="Controller"
+              subtitle={info ? `Firmware ${info.firmwareVersion}` : undefined}
+              value={online ? 'Online' : 'Offline'}
+              href={settingsPath.controller}
             />
           </SettingsSection>
         </div>

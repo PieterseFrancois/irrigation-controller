@@ -2,6 +2,8 @@
 import { PageHeader } from '../layout/PageHeader';
 import { SettingsPage, backFrom } from '../lib/settingsRoute';
 import { settingsLocation } from '../lib/router';
+import { ControllerPage } from '../settings/ControllerPage';
+import { LicencesPage } from '../settings/LicencesPage';
 import { SettingsHome } from '../settings/SettingsHome';
 import { SourcePage } from '../settings/SourcePage';
 import { store } from '../store';
@@ -9,11 +11,16 @@ import { ZonesHeaderNote, ZonesPage } from '../settings/ZonesPage';
 import { Placeholder } from './Placeholder';
 
 const notes: Record<
-  Exclude<SettingsPage, SettingsPage.Home | SettingsPage.Zones | SettingsPage.Source>,
+  Exclude<
+    SettingsPage,
+    | SettingsPage.Home
+    | SettingsPage.Zones
+    | SettingsPage.Source
+    | SettingsPage.Controller
+    | SettingsPage.Licences
+  >,
   { title: string; note: string }
 > = {
-  [SettingsPage.Controller]: { title: 'Controller', note: 'Connection, time and firmware.' },
-  [SettingsPage.Licences]: { title: 'Open source licences', note: 'Licences of what is inside.' },
   [SettingsPage.Map]: { title: 'Site map', note: 'Upload a picture and place the zones.' },
 };
 
@@ -44,6 +51,22 @@ export function Settings() {
       <>
         <PageHeader title={name ?? 'Water source'} back={backFrom(location)} />
         <SourcePage id={location.sourceId} />
+      </>
+    );
+  }
+  if (location.page === SettingsPage.Controller) {
+    return (
+      <>
+        <PageHeader title="Controller" back={backFrom(location)} />
+        <ControllerPage />
+      </>
+    );
+  }
+  if (location.page === SettingsPage.Licences) {
+    return (
+      <>
+        <PageHeader title="Licences" back={backFrom(location)} />
+        <LicencesPage />
       </>
     );
   }
