@@ -89,6 +89,8 @@ export enum ErrorCode {
   ConfirmationRequired = 'ConfirmationRequired',
   /** The clock is kept by network time, so it cannot be set by hand. */
   ClockManagedByNetwork = 'ClockManagedByNetwork',
+  /** A map layout broke a rule. `field` names the part and `reason` says which rule. */
+  MapInvalid = 'MapInvalid',
   RevisionMismatch = 'RevisionMismatch',
 }
 
@@ -325,11 +327,24 @@ export type MapPoint = { x: number; y: number };
 /** One zone on the map. A Box is four points, an Outline has three or more. */
 export type MapZone = { zoneId: number; shape: MapShape; points: MapPoint[] };
 
+/**
+ * How heavily the zones are drawn on the picture. Auto lets each screen judge from the picture, a
+ * plain one getting light lines and a busy photograph heavy ones. The others fix it for everyone.
+ */
+export enum LineWeight {
+  Auto = 'Auto',
+  Light = 'Light',
+  Medium = 'Medium',
+  Strong = 'Strong',
+}
+
 /** Where the zones sit on the picture. A zone with no entry is not placed yet. */
 export type MapLayout = {
   /** The picture's width divided by its height. */
   aspect: number;
   zones: MapZone[];
+  /** How heavily zones are drawn. Left out means Auto. */
+  lines?: LineWeight;
 };
 
 /**
@@ -337,3 +352,24 @@ export type MapLayout = {
  * the layout is empty. The picture itself is a separate request, cached by `rev`.
  */
 export type SiteMap = { present: boolean; rev: number; layout: MapLayout };
+
+/** Why a map layout was refused (`reason` on a `MapInvalid` error). */
+export enum MapInvalidReason {
+  AspectOutOfRange = 'AspectOutOfRange',
+  UnknownZone = 'UnknownZone',
+  DuplicateZone = 'DuplicateZone',
+  TooFewPoints = 'TooFewPoints',
+  TooManyPoints = 'TooManyPoints',
+  BoxNeedsFourPoints = 'BoxNeedsFourPoints',
+  PointOutOfRange = 'PointOutOfRange',
+  LinesInvalid = 'LinesInvalid',
+}
+
+/** The limits on a layout, shared by the mock and the editor. The firmware checks the same ones. */
+export const MAP_LIMITS = {
+  minPoints: 3,
+  maxPoints: 16,
+  boxPoints: 4,
+  minAspect: 0.25,
+  maxAspect: 4,
+} as const;

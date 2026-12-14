@@ -36,6 +36,7 @@ import {
   type ScheduleDraft,
   type ScheduleValidation,
   type Settings,
+  type MapLayout,
   type SiteMap,
   type Source,
   type SourceId,
@@ -66,12 +67,15 @@ export class DeviceAdapter implements ControllerAdapter {
 
   private async request<T>(method: Method, path: string, body?: unknown, rev?: number): Promise<T> {
     const headers: Record<string, string> = {};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // A picture goes up as it is, anything else as JSON.
+    const raw = body instanceof Blob;
+    if (raw) headers['Content-Type'] = body.type || 'application/octet-stream';
+    else if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (rev !== undefined) headers['If-Match'] = String(rev);
     const response = await fetch(this.base + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
     if (response.status === 204) return undefined as T;
     const text = await response.text();
@@ -163,6 +167,11 @@ export class DeviceAdapter implements ControllerAdapter {
   clearFault = () => this.request<void>('POST', '/controller/clear-fault');
   siteMap = () => this.get<SiteMap>('/map');
   mapImageUrl = (rev: number) => `${this.base}/map/image?rev=${rev}`;
+  saveMapLayout = (layout: MapLayout, rev?: number) =>
+    this.request<SiteMap>('PUT', '/map/layout', layout, rev);
+  uploadMapImage = (image: Blob, rev?: number) =>
+    this.request<SiteMap>('PUT', '/map/image', image, rev);
+  deleteMapImage = (rev?: number) => this.request<SiteMap>('DELETE', '/map/image', undefined, rev);
   lastStarts = () => this.get<ZoneLastStart[]>('/zones/last-starts');
   run = (id: number) => this.get<Run>(`/runs/${id}`);
 

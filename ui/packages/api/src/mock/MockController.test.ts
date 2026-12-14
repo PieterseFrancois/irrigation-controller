@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockController } from './MockController';
 import type { ControllerEvent } from '../adapter';
 import {
+  LineWeight,
+  MapInvalidReason,
+  MapShape,
   AlertKind,
   AllowedWater,
   ClockSource,
@@ -819,6 +822,200 @@ describe('the site map', () => {
     const map = await first.siteMap();
     expect(map.present).toBe(false);
     expect(map.layout.zones).toEqual([]);
+  });
+});
+
+describe('saving the site map', () => {
+  const box = (zoneId: number) => ({
+    zoneId,
+    shape: MapShape.Box,
+    points: [
+      { x: 0.1, y: 0.1 },
+      { x: 0.3, y: 0.1 },
+      { x: 0.3, y: 0.3 },
+      { x: 0.1, y: 0.3 },
+    ],
+  });
+
+  it('saves a layout, bumps the revision and announces the change', async () => {
+    const mock = new MockController({ now: () => now });
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+    const before = await mock.siteMap();
+    const saved = await mock.saveMapLayout({ aspect: 1.5, zones: [box(1)] }, before.rev);
+    expect(saved.rev).toBe(before.rev + 1);
+    expect((await mock.siteMap()).layout).toEqual({ aspect: 1.5, zones: [box(1)] });
+    expect(seen).toContainEqual({ type: 'config', resource: 'Map', rev: saved.rev });
+  });
+
+  it('refuses a save made from an old revision', async () => {
+    const mock = new MockController({ now: () => now });
+    const { rev } = await mock.siteMap();
+    await mock.saveMapLayout({ aspect: 1, zones: [] }, rev);
+    await expect(mock.saveMapLayout({ aspect: 1, zones: [] }, rev)).rejects.toMatchObject({
+      status: 412,
+      code: ErrorCode.RevisionMismatch,
+    });
+  });
+
+  it.each([
+    [
+      'an aspect that is too wide',
+      { aspect: 5, zones: [] },
+      'aspect',
+      MapInvalidReason.AspectOutOfRange,
+    ],
+    [
+      'an aspect that is too tall',
+      { aspect: 0.2, zones: [] },
+      'aspect',
+      MapInvalidReason.AspectOutOfRange,
+    ],
+    [
+      'a zone that does not exist',
+      { aspect: 1, zones: [box(999)] },
+      'zones[0]',
+      MapInvalidReason.UnknownZone,
+    ],
+    [
+      'a zone placed twice',
+      { aspect: 1, zones: [box(1), box(1)] },
+      'zones[1]',
+      MapInvalidReason.DuplicateZone,
+    ],
+    [
+      'a box with five points',
+      { aspect: 1, zones: [{ ...box(1), points: [...box(1).points, { x: 0.2, y: 0.2 }] }] },
+      'zones[0].points',
+      MapInvalidReason.BoxNeedsFourPoints,
+    ],
+    [
+      'an outline with two points',
+      {
+        aspect: 1,
+        zones: [{ ...box(1), shape: MapShape.Outline, points: box(1).points.slice(0, 2) }],
+      },
+      'zones[0].points',
+      MapInvalidReason.TooFewPoints,
+    ],
+    [
+      'an outline with seventeen points',
+      {
+        aspect: 1,
+        zones: [
+          {
+            zoneId: 1,
+            shape: MapShape.Outline,
+            points: Array.from({ length: 17 }, (_, i) => ({ x: i / 20, y: (i % 2) / 2 })),
+          },
+        ],
+      },
+      'zones[0].points',
+      MapInvalidReason.TooManyPoints,
+    ],
+    [
+      'a point off the picture',
+      {
+        aspect: 1,
+        zones: [
+          { ...box(1), points: box(1).points.map((p, i) => (i === 0 ? { x: 1.2, y: 0 } : p)) },
+        ],
+      },
+      'zones[0].points',
+      MapInvalidReason.PointOutOfRange,
+    ],
+  ])('refuses %s', async (_name, layout, field, reason) => {
+    const mock = new MockController({ now: () => now });
+    await expect(mock.saveMapLayout(layout)).rejects.toMatchObject({
+      status: 422,
+      code: ErrorCode.MapInvalid,
+      field,
+      reason,
+    });
+  });
+
+  it('keeps how the zones are drawn, and takes a layout without it as Auto', async () => {
+    const mock = new MockController({ now: () => now });
+    await mock.saveMapLayout({ aspect: 1, zones: [], lines: LineWeight.Strong });
+    expect((await mock.siteMap()).layout.lines).toBe(LineWeight.Strong);
+    await mock.saveMapLayout({ aspect: 1, zones: [] });
+    expect((await mock.siteMap()).layout.lines).toBeUndefined();
+  });
+
+  it('refuses a way of drawing the zones that does not exist', async () => {
+    const mock = new MockController({ now: () => now });
+    await expect(
+      mock.saveMapLayout({ aspect: 1, zones: [], lines: 'Neon' as LineWeight }),
+    ).rejects.toMatchObject({
+      status: 422,
+      code: ErrorCode.MapInvalid,
+      field: 'lines',
+      reason: MapInvalidReason.LinesInvalid,
+    });
+  });
+
+  it('keeps an outline with sixteen points', async () => {
+    const mock = new MockController({ now: () => now });
+    const points = Array.from({ length: 16 }, (_, i) => ({ x: i / 16, y: (i % 2) * 0.5 }));
+    await mock.saveMapLayout({
+      aspect: 1,
+      zones: [{ zoneId: 1, shape: MapShape.Outline, points }],
+    });
+    expect((await mock.siteMap()).layout.zones[0]?.points).toHaveLength(16);
+  });
+
+  it('removes a zone from the map when the zone is removed, and leaves the rest', async () => {
+    const mock = new MockController({ now: () => now });
+    const before = await mock.siteMap();
+    const first = before.layout.zones[0]!.zoneId;
+    await mock.deleteZone(first);
+    const after = await mock.siteMap();
+    expect(after.layout.zones.some((z) => z.zoneId === first)).toBe(false);
+    expect(after.layout.zones).toHaveLength(before.layout.zones.length - 1);
+    expect(after.rev).toBeGreaterThan(before.rev);
+  });
+});
+
+describe('the site map picture', () => {
+  it('replaces the picture and leaves the layout alone', async () => {
+    const mock = new MockController({ now: () => now });
+    const before = await mock.siteMap();
+    const after = await mock.uploadMapImage(new Blob(['x'], { type: 'image/jpeg' }), before.rev);
+    expect(after.present).toBe(true);
+    expect(after.rev).toBe(before.rev + 1);
+    expect(after.layout).toEqual(before.layout);
+  });
+
+  it('adds a first picture to a controller that had none', async () => {
+    const mock = new MockController({ now: () => now, seed: 'SourcesOnly' });
+    expect((await mock.siteMap()).present).toBe(false);
+    expect((await mock.uploadMapImage(new Blob(['x'], { type: 'image/png' }))).present).toBe(true);
+  });
+
+  it('refuses an empty picture', async () => {
+    const mock = new MockController({ now: () => now });
+    await expect(mock.uploadMapImage(new Blob([]))).rejects.toMatchObject({
+      status: 400,
+      code: ErrorCode.InvalidValue,
+      field: 'image',
+    });
+  });
+
+  it('hides the picture on delete but keeps the layout, which comes back with a new picture', async () => {
+    const mock = new MockController({ now: () => now });
+    const before = await mock.siteMap();
+    const hidden = await mock.deleteMapImage();
+    expect(hidden.present).toBe(false);
+    expect(hidden.layout).toEqual(before.layout);
+    const back = await mock.uploadMapImage(new Blob(['x']));
+    expect(back.present).toBe(true);
+    expect(back.layout).toEqual(before.layout);
+  });
+
+  it('refuses a picture change made from an old revision', async () => {
+    const mock = new MockController({ now: () => now });
+    await expect(mock.uploadMapImage(new Blob(['x']), 99)).rejects.toMatchObject({ status: 412 });
+    await expect(mock.deleteMapImage(99)).rejects.toMatchObject({ status: 412 });
   });
 });
 

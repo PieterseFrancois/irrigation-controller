@@ -22,6 +22,7 @@ import type {
   ScheduleDraft,
   ScheduleValidation,
   Settings,
+  MapLayout,
   SiteMap,
   Source,
   SourceId,
@@ -150,6 +151,12 @@ export interface ControllerAdapter {
   siteMap(): Promise<SiteMap>;
   /** Where the map picture is. `rev` makes the browser fetch it again after a change. */
   mapImageUrl(rev: number): string;
+  /** Save where the zones sit. The picture is not touched. */
+  saveMapLayout(layout: MapLayout, rev?: number): Promise<SiteMap>;
+  /** Replace the picture (already cropped and resized). The layout is not touched. */
+  uploadMapImage(image: Blob, rev?: number): Promise<SiteMap>;
+  /** Hide the picture and keep the layout. Nothing in the app uses this yet. */
+  deleteMapImage(rev?: number): Promise<SiteMap>;
 
   // History
   /** One small entry per zone that has run, for captions and the start sheet's defaults. */

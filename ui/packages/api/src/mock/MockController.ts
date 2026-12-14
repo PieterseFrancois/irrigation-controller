@@ -48,6 +48,11 @@ import {
   type ScheduleDraft,
   type ScheduleValidation,
   type Settings,
+  type MapLayout,
+  LineWeight,
+  MapInvalidReason,
+  MapShape,
+  MAP_LIMITS,
   type SiteMap,
   type Source,
   type SourceId,
@@ -174,6 +179,8 @@ export class MockController implements ControllerAdapter {
   private overrideState: Override = { active: false };
   private alertList: Alert[] = [];
   private mapState: SiteMap = { present: false, rev: 0, layout: { aspect: 1, zones: [] } };
+  /** Where the picture is. The demo's own picture until one is uploaded. */
+  private mapImage = DEMO_MAP_IMAGE;
 
   private nextZoneId = 1;
   private nextScheduleId = 1;
@@ -437,6 +444,7 @@ export class MockController implements ControllerAdapter {
         });
       }
       this.zoneList = this.zoneList.filter((z) => z.id !== zoneId);
+      this.removeFromMap(zoneId);
       // A removed zone leaves every schedule. A schedule left empty is kept and flagged NoZones.
       for (const s of this.scheduleList) {
         const before = s.zones.length;
@@ -446,6 +454,18 @@ export class MockController implements ControllerAdapter {
       this.emit({ type: 'config', resource: 'Zones', rev: zone.rev });
       this.emit({ type: 'config', resource: 'Schedules', rev: 0 });
     });
+
+  /** A removed zone leaves the map. Everything else on it stays where it was. */
+  private removeFromMap(zoneId: number): void {
+    const zones = this.mapState.layout.zones.filter((z) => z.zoneId !== zoneId);
+    if (zones.length === this.mapState.layout.zones.length) return;
+    this.mapState = {
+      ...this.mapState,
+      rev: this.mapState.rev + 1,
+      layout: { ...this.mapState.layout, zones },
+    };
+    this.emit({ type: 'config', resource: 'Map', rev: this.mapState.rev });
+  }
 
   sources = () => this.respond(() => this.sourceList);
   source = (id: SourceId) => this.respond(() => this.findSource(id));
@@ -794,7 +814,93 @@ export class MockController implements ControllerAdapter {
 
   siteMap = () => this.respond((): SiteMap => structuredClone(this.mapState));
 
-  mapImageUrl = (): string => DEMO_MAP_IMAGE;
+  mapImageUrl = (): string => this.mapImage;
+
+  saveMapLayout = (layout: MapLayout, rev?: number) =>
+    this.respond((): SiteMap => {
+      this.checkRev(this.mapState.rev, rev);
+      this.checkLayout(layout);
+      this.mapState = {
+        ...this.mapState,
+        rev: this.mapState.rev + 1,
+        layout: structuredClone(layout),
+      };
+      this.emit({ type: 'config', resource: 'Map', rev: this.mapState.rev });
+      return structuredClone(this.mapState);
+    });
+
+  uploadMapImage = (image: Blob, rev?: number) =>
+    this.respond((): SiteMap => {
+      this.checkRev(this.mapState.rev, rev);
+      if (image.size === 0)
+        fail(400, ErrorCode.InvalidValue, 'The picture is empty.', { field: 'image' });
+      // The layout stays exactly as it was. The client saves a new one if it wants to move zones.
+      this.mapImage =
+        typeof URL.createObjectURL === 'function' ? URL.createObjectURL(image) : DEMO_MAP_IMAGE;
+      this.mapState = { ...this.mapState, present: true, rev: this.mapState.rev + 1 };
+      this.emit({ type: 'config', resource: 'Map', rev: this.mapState.rev });
+      return structuredClone(this.mapState);
+    });
+
+  deleteMapImage = (rev?: number) =>
+    this.respond((): SiteMap => {
+      this.checkRev(this.mapState.rev, rev);
+      // The layout is kept, only hidden, so uploading a picture again brings it back.
+      this.mapState = { ...this.mapState, present: false, rev: this.mapState.rev + 1 };
+      this.emit({ type: 'config', resource: 'Map', rev: this.mapState.rev });
+      return structuredClone(this.mapState);
+    });
+
+  /** The rules from decision 0012. The firmware checks the same ones. */
+  private checkLayout(layout: MapLayout): void {
+    const refuse = (field: string, reason: MapInvalidReason, message: string): never =>
+      fail(422, ErrorCode.MapInvalid, message, { field, reason });
+    if (
+      !Number.isFinite(layout.aspect) ||
+      layout.aspect < MAP_LIMITS.minAspect ||
+      layout.aspect > MAP_LIMITS.maxAspect
+    ) {
+      refuse('aspect', MapInvalidReason.AspectOutOfRange, 'The picture is too wide or too tall.');
+    }
+    if (layout.lines !== undefined && !Object.values(LineWeight).includes(layout.lines)) {
+      refuse('lines', MapInvalidReason.LinesInvalid, 'That is not a way to draw the zones.');
+    }
+    const seen = new Set<number>();
+    layout.zones.forEach((zone, i) => {
+      const field = `zones[${i}]`;
+      if (!this.zoneList.some((z) => z.id === zone.zoneId)) {
+        refuse(field, MapInvalidReason.UnknownZone, 'That zone does not exist.');
+      }
+      if (seen.has(zone.zoneId)) {
+        refuse(field, MapInvalidReason.DuplicateZone, 'A zone can be placed only once.');
+      }
+      seen.add(zone.zoneId);
+      const count = zone.points.length;
+      if (count < MAP_LIMITS.minPoints) {
+        refuse(
+          `${field}.points`,
+          MapInvalidReason.TooFewPoints,
+          'A zone needs three corners at least.',
+        );
+      }
+      if (count > MAP_LIMITS.maxPoints) {
+        refuse(`${field}.points`, MapInvalidReason.TooManyPoints, 'A zone has too many corners.');
+      }
+      if (zone.shape === MapShape.Box && count !== MAP_LIMITS.boxPoints) {
+        refuse(`${field}.points`, MapInvalidReason.BoxNeedsFourPoints, 'A box has four corners.');
+      }
+      for (const p of zone.points) {
+        const inside = (n: number) => Number.isFinite(n) && n >= 0 && n <= 1;
+        if (!inside(p.x) || !inside(p.y)) {
+          refuse(
+            `${field}.points`,
+            MapInvalidReason.PointOutOfRange,
+            'A corner is off the picture.',
+          );
+        }
+      }
+    });
+  }
 
   lastStarts = () =>
     this.respond((): ZoneLastStart[] => {
