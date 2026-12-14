@@ -31,6 +31,7 @@ import {
   type ApiErrorBody,
   type Bypass,
   type ClockInfo,
+  ClockSource,
   type ControllerInfo,
   type Licence,
   type TimeZoneSetting,
@@ -144,6 +145,10 @@ function inSeason(season: NonNullable<Schedule['season']>, month: number, day: n
 
 export class MockController implements ControllerAdapter {
   private readonly now: () => number;
+  private readonly baseNow: () => number;
+  /** What setting the clock by hand added to the real time. */
+  private clockSkewSec = 0;
+  private clockSource: ClockSource = ClockSource.Network;
   private readonly latencyMs: number;
   private readonly lim: Limits;
   private readonly bypassTimeoutSec: number;
@@ -182,7 +187,9 @@ export class MockController implements ControllerAdapter {
   private timerWasRunning = false;
 
   constructor(options: MockOptions = {}) {
-    this.now = options.now ?? (() => Math.floor(Date.now() / 1000));
+    const base = options.now ?? (() => Math.floor(Date.now() / 1000));
+    this.baseNow = base;
+    this.now = () => base() + this.clockSkewSec;
     this.latencyMs = options.latencyMs ?? 0;
     this.bypassTimeoutSec = options.bypassTimeoutSec ?? 60;
     this.lim = {
@@ -288,9 +295,38 @@ export class MockController implements ControllerAdapter {
   clock = () =>
     this.respond((): ClockInfo => ({
       now: this.now(),
-      clockValid: true,
+      clockValid: this.clockSource !== ClockSource.NotSet,
       uptimeSec: this.now() - this.bootedAt,
+      source: this.clockSource,
     }));
+
+  setClock = (now: number) =>
+    this.respond((): ClockInfo => {
+      if (this.clockSource === ClockSource.Network) {
+        fail(409, ErrorCode.ClockManagedByNetwork, 'The clock is set from the network.');
+      }
+      // A plausible date: after 2020 and before 2100.
+      if (!Number.isInteger(now) || now < 1_577_836_800 || now > 4_102_444_800) {
+        fail(400, ErrorCode.InvalidValue, 'That is not a sensible date and time.', {
+          field: 'now',
+        });
+      }
+      this.clockSkewSec = now - this.baseNow();
+      this.clockSource = ClockSource.Manual;
+      this.emit({ type: 'config', resource: 'Controller', rev: 0 });
+      return {
+        now: this.now(),
+        clockValid: true,
+        uptimeSec: this.now() - this.bootedAt,
+        source: this.clockSource,
+      };
+    });
+
+  /** For development tools and tests: pretend the clock last came from this source. */
+  setClockSource(source: ClockSource): void {
+    this.clockSource = source;
+    this.emit({ type: 'config', resource: 'Controller', rev: 0 });
+  }
 
   controllerInfo = () => this.respond((): ControllerInfo => this.info());
 

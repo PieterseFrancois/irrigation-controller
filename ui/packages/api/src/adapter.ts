@@ -105,6 +105,8 @@ export interface ControllerAdapter {
   sourceStatus(): Promise<SourceStatus[]>;
   nextSchedule(): Promise<Schedule | null>;
   clock(): Promise<ClockInfo>;
+  /** Set the clock by hand, in Unix seconds. Refused while network time is keeping it. */
+  setClock(now: number): Promise<ClockInfo>;
   controllerInfo(): Promise<ControllerInfo>;
   licences(): Promise<Licence[]>;
 

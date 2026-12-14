@@ -97,6 +97,7 @@ export class DeviceAdapter implements ControllerAdapter {
   alerts = () => this.get<Alert[]>('/alerts');
   sourceStatus = () => this.get<SourceStatus[]>('/sources/status');
   clock = () => this.get<ClockInfo>('/controller/clock');
+  setClock = (now: number) => this.request<ClockInfo>('PUT', '/controller/clock', { now });
   controllerInfo = () => this.get<ControllerInfo>('/controller');
   licences = () => this.get<Licence[]>('/licences');
   setTimeZone = (zone: TimeZoneSetting) =>

@@ -87,6 +87,8 @@ export enum ErrorCode {
   BypassNotArmed = 'BypassNotArmed',
   SettingsConflict = 'SettingsConflict',
   ConfirmationRequired = 'ConfirmationRequired',
+  /** The clock is kept by network time, so it cannot be set by hand. */
+  ClockManagedByNetwork = 'ClockManagedByNetwork',
   RevisionMismatch = 'RevisionMismatch',
 }
 
@@ -242,7 +244,24 @@ export type Alert = {
 export type Bypass = { armed: boolean; sourceId?: SourceId; expiresAt?: number };
 export type Override = { active: boolean; since?: number };
 export type SourceStatus = { id: SourceId; state: SourceState };
-export type ClockInfo = { now: number; clockValid: boolean; uptimeSec: number };
+/** Where the controller's clock last got its time from. */
+export enum ClockSource {
+  /** Network time (SNTP). The accurate source, and the only one that overrides a manual setting. */
+  Network = 'Network',
+  /** The battery backed clock (RTC), used when there is no network time. */
+  Rtc = 'Rtc',
+  /** Set by hand from the Controller page, for a site with no network time at all. */
+  Manual = 'Manual',
+  /** Never set. Schedules wait until it is. */
+  NotSet = 'NotSet',
+}
+
+export type ClockInfo = {
+  now: number;
+  clockValid: boolean;
+  uptimeSec: number;
+  source: ClockSource;
+};
 
 export type WifiInfo = {
   /** The name of the network the controller is joined to. */

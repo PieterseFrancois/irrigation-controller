@@ -5,6 +5,7 @@ import type { ControllerEvent } from '../adapter';
 import {
   AlertKind,
   AllowedWater,
+  ClockSource,
   ErrorCode,
   NameInvalidReason,
   OutputUse,
@@ -556,6 +557,42 @@ describe('valve supply', () => {
     await expect(mock.updateSource(1, { maxZonesAtOnce: 0 })).rejects.toMatchObject({
       field: 'maxZonesAtOnce',
     });
+  });
+});
+
+describe('setting the clock by hand', () => {
+  it('is refused while network time keeps the clock', async () => {
+    expect((await mock.clock()).source).toBe('Network');
+    await expect(mock.setClock(START + 3600)).rejects.toMatchObject({
+      status: 409,
+      code: ErrorCode.ClockManagedByNetwork,
+    });
+  });
+
+  it('sets the clock when there is no network time, and keeps counting from it', async () => {
+    mock.setClockSource(ClockSource.NotSet);
+    expect((await mock.clock()).clockValid).toBe(false);
+    const seen: string[] = [];
+    mock.events((e) => {
+      if (e.type === 'config') seen.push(e.resource);
+    });
+    const info = await mock.setClock(START + 7200);
+    expect(info).toMatchObject({ clockValid: true, source: 'Manual', now: START + 7200 });
+    expect((await mock.clock()).now).toBe(START + 7200);
+    expect(seen).toContain('Controller');
+  });
+
+  it('refuses a date that is not sensible', async () => {
+    mock.setClockSource(ClockSource.Rtc);
+    await expect(mock.setClock(12345)).rejects.toMatchObject({ status: 400, field: 'now' });
+    await expect(mock.setClock(Number.NaN)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('is refused again once network time returns', async () => {
+    mock.setClockSource(ClockSource.Rtc);
+    await mock.setClock(START + 60);
+    mock.setClockSource(ClockSource.Network);
+    await expect(mock.setClock(START + 120)).rejects.toMatchObject({ status: 409 });
   });
 });
 
