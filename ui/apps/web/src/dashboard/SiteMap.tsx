@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { SourceChip, SourceChipSize } from '@irrigation/components';
 import type { MapZone, Zone } from '@irrigation/api';
 import { controller } from '../lib/controller';
+import { LOOKS, PictureLook, resolveLook, usePictureLook } from '../lib/pictureLook';
 import { remainingSec, store } from '../store';
 import { ZoneStateKind, formatClock, zoneState, type ZoneState } from './model';
 import {
@@ -47,7 +48,7 @@ function describe(zone: Zone, state: ZoneState): string {
   }
 }
 
-function outlineClass(state: ZoneState, line: ZoneLine): string {
+function outlineClass(state: ZoneState, line: ZoneLine, look: PictureLook): string {
   const dash = line === ZoneLine.Dashed ? '[stroke-dasharray:6_4]' : '';
   switch (state.kind) {
     case ZoneStateKind.Running:
@@ -55,7 +56,8 @@ function outlineClass(state: ZoneState, line: ZoneLine): string {
     case ZoneStateKind.Queued:
       return `fill-warning-bg stroke-warning ${dash}`;
     case ZoneStateKind.Idle:
-      return `fill-glass stroke-text-muted group-hover:fill-edge ${dash}`;
+      // A dark tint and a full white line, so a zone still reads on a busy photograph.
+      return `${LOOKS[look].hoverFill} stroke-text ${dash}`;
   }
 }
 
@@ -144,6 +146,9 @@ export function SiteMap({
   const swallowClick = useRef(false);
 
   const map = store.siteMap.data.value;
+  // A plain picture gets light zone lines and a busy one gets heavy ones, so they are never lost.
+  const detected = usePictureLook(map?.present ? controller.mapImageUrl(map.rev) : undefined);
+  const look = resolveLook(map?.layout.lines, detected);
   const aspect = map?.layout.aspect ?? 1;
 
   const fit = fitInside(room.width, room.height, aspect);
@@ -377,6 +382,13 @@ export function SiteMap({
                     }}
                     class="group cursor-pointer outline-none"
                   >
+                    {/* A dark edge under the line, so it is seen on a light or busy picture as well as a plain one. */}
+                    <path
+                      d={polygonPath(placement.points, viewWidth, UNITS)}
+                      vector-effect="non-scaling-stroke"
+                      stroke-linejoin="round"
+                      class={`fill-none ${LOOKS[look].casing}`}
+                    />
                     {selected ? (
                       <path
                         d={polygonPath(placement.points, viewWidth, UNITS)}
@@ -391,7 +403,7 @@ export function SiteMap({
                       style={
                         runSource ? { fill: runSource.colour, stroke: runSource.colour } : undefined
                       }
-                      class={`[stroke-width:2] group-focus-visible:[stroke-width:5] ${outlineClass(state, line)}`}
+                      class={`[stroke-width:2] group-focus-visible:[stroke-width:5] ${outlineClass(state, line, look)}`}
                     />
                     {/* A small shape is hard to tap, so it also has an invisible, larger target. */}
                     <rect
@@ -423,7 +435,7 @@ export function SiteMap({
                       maxWidth: `${Math.max(box.width * size.width - 8, 0)}px`,
                     }}
                     class={`absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center leading-tight ${
-                      onLight ? 'text-on-light' : 'text-text'
+                      onLight ? 'text-on-light' : `text-text ${LOOKS[look].words}`
                     }`}
                   >
                     <span
