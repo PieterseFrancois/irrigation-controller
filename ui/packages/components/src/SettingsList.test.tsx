@@ -88,6 +88,16 @@ describe('SettingsRow', () => {
     expect(text).toContain('Edit');
   });
 
+  it('shows only a value, with no chevron and nothing to tap, when it goes nowhere', async () => {
+    await act(() =>
+      render(<SettingsRow title="Firmware" subtitle="Up to date" value="2.4.1" />, host),
+    );
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('svg')).toBeNull();
+    expect(host.textContent).toContain('2.4.1');
+  });
+
   it('is a button when given a click handler', async () => {
     const onClick = vi.fn();
     await act(() =>

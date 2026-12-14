@@ -48,7 +48,7 @@ export type SettingsRowProps = {
 /**
  * One line of a settings card. A row is either a link or a button (with a chevron), or it holds a
  * control such as a switch. A row with a control is never tappable as a whole, so it cannot be
- * changed by accident.
+ * changed by accident. A row with only a value, such as a version number, has no chevron.
  */
 export function SettingsRow({
   icon: Icon,
@@ -62,6 +62,8 @@ export function SettingsRow({
   control,
   disabled = false,
 }: SettingsRowProps) {
+  // A row with nowhere to go and nothing to change only shows a value, so it has no chevron.
+  const shownOnly = href === undefined && !onClick && !control;
   const body = (
     <>
       {Icon ? (
@@ -79,7 +81,9 @@ export function SettingsRow({
         {subtitle ? <span class="block text-secondary text-text-muted">{subtitle}</span> : null}
       </span>
       {value !== undefined ? <span class="shrink-0 text-label tabular">{value}</span> : null}
-      {control ? null : <ChevronRight size={18} aria-hidden class="shrink-0 text-text-muted" />}
+      {control || shownOnly ? null : (
+        <ChevronRight size={18} aria-hidden class="shrink-0 text-text-muted" />
+      )}
     </>
   );
   const rowClass = 'flex min-h-16 w-full items-center gap-3 py-3';
@@ -113,6 +117,9 @@ export function SettingsRow({
         {body}
       </a>
     );
+  }
+  if (shownOnly) {
+    return <div class={rowClass}>{body}</div>;
   }
   return (
     <button
