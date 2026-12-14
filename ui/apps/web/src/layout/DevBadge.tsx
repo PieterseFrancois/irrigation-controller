@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from 'preact/hooks';
-import { AlertKind } from '@irrigation/api';
+import { AlertKind, ClockSource } from '@irrigation/api';
 import { devMock, usingMock } from '../lib/controller';
 
 const buttonClass = 'cursor-pointer rounded-sm border border-edge px-2 py-1 hover:bg-glass';
@@ -20,6 +20,7 @@ export function DevBadge() {
   const [, setTick] = useState(0);
   const [override, setOverride] = useState(false);
   const [fault, setFault] = useState<FaultStep>('None');
+  const [clockSource, setClockSource] = useState<ClockSource>(ClockSource.Network);
   // While quiet, count up so the 15 seconds before the offline banner can be seen.
   useEffect(() => {
     if (quietSince === null) return;
@@ -38,6 +39,18 @@ export function DevBadge() {
       since: Math.floor(Date.now() / 1000),
       dismissible: false,
     });
+
+  /** Network time, then the backup clock, then a clock that was never set, then network again. */
+  function stepClock(): void {
+    const next =
+      clockSource === ClockSource.Network
+        ? ClockSource.Rtc
+        : clockSource === ClockSource.Rtc
+          ? ClockSource.NotSet
+          : ClockSource.Network;
+    devMock?.setClockSource(next);
+    setClockSource(next);
+  }
 
   /** None, then a fault that clears itself, then one that latches until cleared, then none again. */
   function stepFault(): void {
@@ -96,6 +109,9 @@ export function DevBadge() {
             }}
           >
             {override ? 'Clear override' : 'Override'}
+          </button>
+          <button type="button" class={buttonClass} onClick={stepClock}>
+            Clock: {clockSource}
           </button>
           <button type="button" class={buttonClass} onClick={stepFault}>
             {fault === 'None' ? 'Fault' : fault === 'Fault' ? 'Latch fault' : 'Remove fault'}
