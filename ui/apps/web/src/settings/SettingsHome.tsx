@@ -146,6 +146,7 @@ export function SettingsHome() {
               disabled={!settings || !online}
             />
           </SettingsSection>
+          <SiteMapCard />
           <SettingsSection label="Controller">
             <SettingsRow
               icon={Cpu}
@@ -255,7 +256,6 @@ export function SettingsHome() {
               </p>
             ) : null}
           </SettingsSection>
-          <SiteMapCard />
         </div>
       </div>
 
