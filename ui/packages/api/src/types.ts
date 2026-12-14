@@ -359,6 +359,64 @@ export type StartOutcome = { outcome: 'Started' } | { outcome: 'Queued'; queueId
  */
 export type ZoneLastStart = { zoneId: number; durationSec: number; sourceId: SourceId };
 
+/**
+ * Whether a result counts as a problem in History: everything that did not go to plan
+ * (spec section 8). Used by the Problems filter and the warning marks on the water chart.
+ */
+export function isProblemResult(result: RunResult): boolean {
+  return (
+    result === RunResult.Rejected ||
+    result === RunResult.Interrupted ||
+    result === RunResult.Skipped ||
+    result === RunResult.NoFlow ||
+    result === RunResult.HighFlow ||
+    result === RunResult.NoPressure
+  );
+}
+
+/** Water and time for one source over a period. `litres` is only there for a metered source. */
+export type SourceTotal = { sourceId: SourceId; sec: number; litres?: number };
+
+/**
+ * Water and time for one zone over a period. The name and output are those it had at the time,
+ * so a removed zone still reads correctly. `litresEstimated` is set when the zone ran together
+ * with others and its share was worked out from the shared flow.
+ */
+export type ZoneTotal = {
+  zoneId: number;
+  zoneOutput: number;
+  zoneName: string;
+  sec: number;
+  runs: number;
+  problems: number;
+  litres?: number;
+  litresEstimated?: boolean;
+};
+
+/**
+ * Totals for one day, month or year. `key` is "YYYY-MM-DD", "YYYY-MM" or "YYYY", in the
+ * controller's time zone. Days come from the last 30 days of runs. Months and years are kept
+ * for good, so they can be older than any run.
+ */
+export type PeriodTotals = {
+  key: string;
+  sources: SourceTotal[];
+  zones: ZoneTotal[];
+  /** Runs in the period that were problems. */
+  problems: number;
+};
+
+/** What the zone detail page shows above its recent runs. */
+export type ZoneSummary = {
+  zoneId: number;
+  runsThisMonth: number;
+  secThisMonth: number;
+  /** Only when the zone's source has a meter. */
+  litresThisMonth?: number;
+  /** When it was last interrupted, if it ever was. */
+  lastInterruptedAt?: number;
+};
+
 export type RunsPage = { runs: Run[]; next: number | null; latest: number };
 
 export type RunsQuery = {
@@ -368,6 +426,7 @@ export type RunsQuery = {
   before?: number;
   limit?: number;
   zoneId?: number;
+  sourceId?: SourceId;
   result?: RunResult;
   problems?: boolean;
 };

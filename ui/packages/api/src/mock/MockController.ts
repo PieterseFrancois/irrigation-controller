@@ -38,6 +38,11 @@ import {
   type ErrorParams,
   type Limits,
   type OutputInfo,
+  type PeriodTotals,
+  type SourceTotal,
+  type ZoneSummary,
+  type ZoneTotal,
+  isProblemResult,
   type Override,
   type QueueItem,
   type Run,
@@ -140,6 +145,42 @@ const isoDate = (d: Date): string =>
   `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 const weekdayMonFirst = (d: Date): number => (d.getUTCDay() + 6) % 7;
 
+/** Adds up several periods into one, for example the months of a year. */
+function mergeTotals(key: string, parts: PeriodTotals[]): PeriodTotals {
+  const sources = new Map<number, SourceTotal>();
+  const zones = new Map<number, ZoneTotal>();
+  for (const p of parts) {
+    for (const s of p.sources) {
+      const t = sources.get(s.sourceId) ?? { sourceId: s.sourceId, sec: 0 };
+      t.sec += s.sec;
+      if (s.litres !== undefined) t.litres = (t.litres ?? 0) + s.litres;
+      sources.set(s.sourceId, t);
+    }
+    for (const z of p.zones) {
+      const t = zones.get(z.zoneId) ?? {
+        zoneId: z.zoneId,
+        zoneOutput: z.zoneOutput,
+        zoneName: z.zoneName,
+        sec: 0,
+        runs: 0,
+        problems: 0,
+      };
+      t.sec += z.sec;
+      t.runs += z.runs;
+      t.problems += z.problems;
+      if (z.litres !== undefined) t.litres = (t.litres ?? 0) + z.litres;
+      if (z.litresEstimated) t.litresEstimated = true;
+      zones.set(z.zoneId, t);
+    }
+  }
+  return {
+    key,
+    sources: [...sources.values()],
+    zones: [...zones.values()].sort((a, b) => a.zoneOutput - b.zoneOutput),
+    problems: parts.reduce((t, p) => t + p.problems, 0),
+  };
+}
+
 function fail(
   status: number,
   code: ErrorCode,
@@ -205,6 +246,8 @@ export class MockController implements ControllerAdapter {
   private runningList: RunningRec[] = [];
   private queueList: QueueItem[] = [];
   private runList: Run[] = [];
+  /** Kept monthly totals for months older than the run log, by "YYYY-MM". */
+  private rollups = new Map<string, PeriodTotals>();
   private bypassState: Bypass = { armed: false };
   private overrideState: Override = { active: false };
   private alertList: Alert[] = [];
@@ -1002,19 +1045,12 @@ export class MockController implements ControllerAdapter {
     this.respond((): RunsPage => {
       const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
       const latest = this.runList.reduce((max, r) => Math.max(max, r.id), 0);
-      // Problems: everything that did not go to plan (spec section 8).
-      const isProblem = (r: Run): boolean =>
-        r.result === RunResult.Rejected ||
-        r.result === RunResult.Interrupted ||
-        r.result === RunResult.Skipped ||
-        r.result === RunResult.NoFlow ||
-        r.result === RunResult.HighFlow ||
-        r.result === RunResult.NoPressure;
       let matches = this.runList.filter(
         (r) =>
           (query.zoneId === undefined || r.zoneId === query.zoneId) &&
+          (query.sourceId === undefined || r.sourceId === query.sourceId) &&
           (query.result === undefined || r.result === query.result) &&
-          (!query.problems || isProblem(r)),
+          (!query.problems || isProblemResult(r.result)),
       );
       const since = query.since;
       const before = query.before;
@@ -1028,6 +1064,247 @@ export class MockController implements ControllerAdapter {
       const last = page[page.length - 1];
       const more = matches.length > page.length;
       return { runs: page, next: more && last ? last.id : null, latest };
+    });
+
+  /**
+   * Development only: a month of past runs, with the odd problem among them, and a year of kept
+   * monthly totals, so History has something to show. Call it before anything is started, so the
+   * run ids stay in the order the runs happened.
+   */
+  seedHistory(): void {
+    const now = this.now();
+    const offSec = posixOffsetMin(this.timeZone.posix, now) * 60;
+    const todayStart = Math.floor((now + offSec) / DAY) * DAY - offSec;
+    const clock = (hhmm: string): number => {
+      const [h = 0, m = 0] = hhmm.split(':').map(Number);
+      return h * 3600 + m * 60;
+    };
+    const made: Omit<Run, 'id'>[] = [];
+    const add = (
+      zoneId: number,
+      sourceId: SourceId,
+      startedAt: number,
+      plannedSec: number,
+      actualSec: number,
+      result: RunResult,
+      origin: Run['origin'],
+      extra: Partial<Run> = {},
+    ): void => {
+      const zone = this.zoneList.find((z) => z.id === zoneId);
+      const source = this.sourceList.find((s) => s.id === sourceId);
+      if (!zone || startedAt >= now) return;
+      made.push({
+        zoneId,
+        zoneOutput: zone.output,
+        zoneName: zone.name,
+        sourceId,
+        origin,
+        startedAt,
+        startTimeReliable: true,
+        plannedSec,
+        actualSec,
+        result,
+        ...(source?.flowMeter && result !== RunResult.Rejected && result !== RunResult.Skipped
+          ? { litres: Math.round(actualSec * 0.2 * (1 + (zoneId % 3) * 0.1)) }
+          : {}),
+        ...extra,
+      });
+    };
+    const schedule = (name: string): Run['origin'] => ({
+      type: QueueOrigin.Schedule,
+      scheduleName: name,
+    });
+    const manual: Run['origin'] = { type: QueueOrigin.Manual };
+
+    for (let ago = 30; ago >= 0; ago--) {
+      const day = todayStart - ago * DAY;
+      const weekday = (new Date((day + offSec) * 1000).getUTCDay() + 6) % 7; // Monday is 0
+      // Back lawns: Tuesday, Thursday, Saturday, one zone after another, on the second source.
+      if ([1, 3, 5].includes(weekday)) {
+        let at = day + clock('05:00');
+        for (const [zoneId, sec] of [
+          [2, 1200],
+          [8, 1200],
+          [10, 600],
+        ] as const) {
+          add(zoneId, 2, at, sec, sec, RunResult.Completed, schedule('Back lawns'));
+          at += sec;
+        }
+      }
+      // Morning beds: weekdays, two at once then the last.
+      if (weekday < 5) {
+        const at = day + clock('06:30');
+        add(3, 1, at, 900, 900, RunResult.Completed, schedule('Morning beds'), { ranWith: [4] });
+        add(4, 1, at, 900, 900, RunResult.Completed, schedule('Morning beds'), { ranWith: [3] });
+        add(5, 1, at + 900, 900, 900, RunResult.Completed, schedule('Morning beds'));
+      }
+      // Front lawns: every evening.
+      let at = day + clock('18:30');
+      for (const zoneId of [1, 2]) {
+        add(zoneId, 1, at, 1200, 1200, RunResult.Completed, schedule('Front lawns'));
+        at += 1200;
+      }
+    }
+
+    const on = (ago: number, hhmm: string): number => todayStart - ago * DAY + clock(hhmm);
+    // The odd problem, so the Problems filter and the warning marks have something to show.
+    add(11, 2, on(1, '19:12'), 900, 400, RunResult.Stopped, manual);
+    add(2, 1, on(2, '20:10'), 1200, 195, RunResult.StopAll, manual);
+    add(4, 2, on(3, '18:40'), 600, 0, RunResult.Rejected, manual, {
+      reason: ErrorCode.ZoneSourceNotAllowed,
+    });
+    add(6, 1, on(5, '14:03'), 600, 260, RunResult.Interrupted, manual, {
+      note: 'Power was lost during the run.',
+    });
+    add(6, 1, on(6, '14:03'), 600, 600, RunResult.NoFlow, manual, { litres: 0 });
+    add(3, 1, on(12, '06:30'), 900, 0, RunResult.Skipped, schedule('Morning beds'), {
+      note: 'The controller was off at 06:30.',
+    });
+
+    made.sort((a, b) => a.startedAt - b.startedAt);
+    for (const run of made) this.runList.push({ id: this.nextRunId++, ...run });
+
+    // Kept monthly totals for the year before this month, busiest in summer (the southern one).
+    const thisMonth = this.localDate(now);
+    const year = Number(thisMonth.slice(0, 4));
+    const month = Number(thisMonth.slice(5, 7));
+    for (let back = 1; back <= 13; back++) {
+      const d = new Date(Date.UTC(year, month - 1 - back, 1));
+      const m = d.getUTCMonth() + 1;
+      const key = `${d.getUTCFullYear()}-${String(m).padStart(2, '0')}`;
+      const factor = 0.6 + 0.4 * Math.cos(((m - 0.5) / 12) * 2 * Math.PI);
+      const zones: ZoneTotal[] = this.zoneList.slice(0, 8).map((z) => {
+        const sec = Math.round((((z.id % 4) + 2) * 3600 * factor) / 60) * 60;
+        return {
+          zoneId: z.id,
+          zoneOutput: z.output,
+          zoneName: z.name,
+          sec,
+          runs: Math.round(sec / 900),
+          problems: back % 5 === 0 && z.id === 4 ? 1 : 0,
+          litres: Math.round(sec * 0.2),
+        };
+      });
+      const sources: SourceTotal[] = this.sourceList.map((s) => {
+        const sec = zones
+          .filter((z) => (z.zoneId % 2 === 0 ? 2 : 1) === s.id)
+          .reduce((t, z) => t + z.sec, 0);
+        return { sourceId: s.id, sec, ...(s.flowMeter ? { litres: Math.round(sec * 0.2) } : {}) };
+      });
+      this.rollups.set(key, {
+        key,
+        sources,
+        zones: zones.map(({ litres, ...rest }) =>
+          this.sourceList.some((s) => s.flowMeter && s.id === (rest.zoneId % 2 === 0 ? 2 : 1))
+            ? { ...rest, litres }
+            : rest,
+        ),
+        problems: zones.reduce((t, z) => t + z.problems, 0),
+      });
+    }
+  }
+
+  /** The controller's date for a moment, "YYYY-MM-DD". */
+  private localDate(sec: number): string {
+    return isoDate(new Date((sec + posixOffsetMin(this.timeZone.posix, sec) * 60) * 1000));
+  }
+
+  /** Water and time for a set of runs, split by source and by zone. */
+  private totalsOf(key: string, runs: Run[]): PeriodTotals {
+    const sources: SourceTotal[] = this.sourceList.map((s) => {
+      const mine = runs.filter((r) => r.sourceId === s.id);
+      return {
+        sourceId: s.id,
+        sec: mine.reduce((t, r) => t + r.actualSec, 0),
+        ...(s.flowMeter ? { litres: mine.reduce((t, r) => t + (r.litres ?? 0), 0) } : {}),
+      };
+    });
+    const byZone = new Map<number, ZoneTotal>();
+    for (const r of runs) {
+      const z = byZone.get(r.zoneId) ?? {
+        zoneId: r.zoneId,
+        zoneOutput: r.zoneOutput,
+        zoneName: r.zoneName,
+        sec: 0,
+        runs: 0,
+        problems: 0,
+      };
+      z.sec += r.actualSec;
+      z.runs += 1;
+      if (isProblemResult(r.result)) z.problems += 1;
+      if (r.litres !== undefined) {
+        z.litres = (z.litres ?? 0) + r.litres;
+        if (r.ranWith && r.ranWith.length > 0) z.litresEstimated = true;
+      }
+      byZone.set(r.zoneId, z);
+    }
+    return {
+      key,
+      sources,
+      zones: [...byZone.values()].sort((a, b) => a.zoneOutput - b.zoneOutput),
+      problems: runs.filter((r) => isProblemResult(r.result)).length,
+    };
+  }
+
+  dailyTotals = (from: string, to: string) =>
+    this.respond((): PeriodTotals[] => {
+      const days = new Map<string, Run[]>();
+      for (const r of this.runList) {
+        const day = this.localDate(r.startedAt);
+        days.set(day, [...(days.get(day) ?? []), r]);
+      }
+      const out: PeriodTotals[] = [];
+      const end = Date.parse(`${to}T00:00:00Z`);
+      for (let t = Date.parse(`${from}T00:00:00Z`); t <= end && out.length < 400; t += DAY * 1000) {
+        const key = isoDate(new Date(t));
+        out.push(this.totalsOf(key, days.get(key) ?? []));
+      }
+      return out;
+    });
+
+  /** The months with data: kept totals for older ones, worked out from the runs for this one. */
+  private monthTotals(): PeriodTotals[] {
+    const thisMonth = this.localDate(this.now()).slice(0, 7);
+    const current = this.runList.filter((r) => this.localDate(r.startedAt).startsWith(thisMonth));
+    return [
+      ...[...this.rollups.values()].filter((m) => m.key !== thisMonth),
+      this.totalsOf(thisMonth, current),
+    ].sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  monthlyTotals = (year: number) =>
+    this.respond((): PeriodTotals[] =>
+      structuredClone(this.monthTotals().filter((m) => m.key.startsWith(`${year}-`))),
+    );
+
+  yearlyTotals = () =>
+    this.respond((): PeriodTotals[] => {
+      const years = new Map<string, PeriodTotals[]>();
+      for (const m of this.monthTotals()) {
+        const y = m.key.slice(0, 4);
+        years.set(y, [...(years.get(y) ?? []), m]);
+      }
+      return [...years.entries()].map(([key, months]) => mergeTotals(key, months));
+    });
+
+  zoneSummary = (zoneId: number) =>
+    this.respond((): ZoneSummary => {
+      const thisMonth = this.localDate(this.now()).slice(0, 7);
+      const mine = this.runList.filter((r) => r.zoneId === zoneId);
+      const month = mine.filter((r) => this.localDate(r.startedAt).startsWith(thisMonth));
+      const metered = this.sourceList.some(
+        (s) => s.flowMeter && month.some((r) => r.sourceId === s.id),
+      );
+      const interrupted = mine
+        .filter((r) => r.result === RunResult.Interrupted)
+        .sort((a, b) => b.startedAt - a.startedAt)[0];
+      return {
+        zoneId,
+        runsThisMonth: month.length,
+        secThisMonth: month.reduce((t, r) => t + r.actualSec, 0),
+        ...(metered ? { litresThisMonth: month.reduce((t, r) => t + (r.litres ?? 0), 0) } : {}),
+        ...(interrupted ? { lastInterruptedAt: interrupted.startedAt } : {}),
+      };
     });
 
   siteMap = () => this.respond((): SiteMap => structuredClone(this.mapState));

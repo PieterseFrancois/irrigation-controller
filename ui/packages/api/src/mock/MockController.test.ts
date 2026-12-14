@@ -1331,3 +1331,69 @@ describe('a running zone says which schedule started it', () => {
     expect((await mock.running())[0]?.scheduleId).toBeUndefined();
   });
 });
+
+describe('history totals', () => {
+  it('has an entry for every day asked for, empty days too, and adds up each source', async () => {
+    const mock = new MockController({ now: () => now });
+    mock.seedHistory();
+    const last = new Date(now * 1000).toISOString().slice(0, 10);
+    const days = await mock.dailyTotals('2020-01-01', '2020-01-05');
+    expect(days.map((d) => d.key)).toEqual([
+      '2020-01-01',
+      '2020-01-02',
+      '2020-01-03',
+      '2020-01-04',
+      '2020-01-05',
+    ]);
+    expect(days.every((d) => d.problems === 0 && d.zones.length === 0)).toBe(true);
+    const recent = await mock.dailyTotals(last, last);
+    expect(recent).toHaveLength(1);
+  });
+
+  it('counts the problems among the runs, and only a metered source has litres', async () => {
+    const mock = new MockController({ now: () => now });
+    mock.seedHistory();
+    const first = new Date((now - 31 * 86400) * 1000).toISOString().slice(0, 10);
+    const last = new Date(now * 1000).toISOString().slice(0, 10);
+    const days = await mock.dailyTotals(first, last);
+    const problems = days.reduce((t, d) => t + d.problems, 0);
+    expect(problems).toBeGreaterThanOrEqual(4);
+    const first1 = days.flatMap((d) => d.sources).find((s) => s.sourceId === 1);
+    const first2 = days.flatMap((d) => d.sources).find((s) => s.sourceId === 2);
+    expect(first1?.litres).toBeDefined();
+    expect(first2?.litres).toBeUndefined();
+  });
+
+  it('keeps months and years for good, past the run log', async () => {
+    const mock = new MockController({ now: () => now });
+    mock.seedHistory();
+    const year = new Date(now * 1000).getUTCFullYear();
+    const months = await mock.monthlyTotals(year);
+    expect(months.length).toBeGreaterThan(0);
+    expect(months.every((m) => m.key.startsWith(`${year}-`))).toBe(true);
+    const years = await mock.yearlyTotals();
+    expect(years.length).toBeGreaterThanOrEqual(2);
+    const total = years.find((y) => y.key === String(year));
+    const sum = months.reduce((t, m) => t + m.sources.reduce((u, s) => u + s.sec, 0), 0);
+    expect(total?.sources.reduce((t, s) => t + s.sec, 0)).toBe(sum);
+  });
+
+  it('summarises a zone: its runs and water this month, and when it was last interrupted', async () => {
+    const mock = new MockController({ now: () => now });
+    mock.seedHistory();
+    const summary = await mock.zoneSummary(6);
+    expect(summary.zoneId).toBe(6);
+    expect(summary.lastInterruptedAt).toBeDefined();
+    expect((await mock.zoneSummary(1)).lastInterruptedAt).toBeUndefined();
+  });
+
+  it('lists the seeded runs newest first, and the problems on their own', async () => {
+    const mock = new MockController({ now: () => now });
+    mock.seedHistory();
+    const all = await mock.runs({ limit: 200 });
+    expect(all.runs[0]!.startedAt).toBeGreaterThanOrEqual(all.runs[1]!.startedAt);
+    const problems = await mock.runs({ problems: true, limit: 200 });
+    expect(problems.runs.length).toBeGreaterThanOrEqual(4);
+    expect(problems.runs.every((r) => r.result !== 'Completed')).toBe(true);
+  });
+});

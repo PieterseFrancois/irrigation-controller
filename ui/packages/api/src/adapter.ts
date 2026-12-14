@@ -14,6 +14,7 @@ import type {
   OutputInfo,
   Override,
   QueueItem,
+  PeriodTotals,
   Run,
   RunningItem,
   RunsPage,
@@ -34,6 +35,7 @@ import type {
   StartOutcome,
   Zone,
   ZoneLastStart,
+  ZoneSummary,
 } from './types';
 import type { SourceState } from './types';
 
@@ -178,6 +180,13 @@ export interface ControllerAdapter {
   lastStarts(): Promise<ZoneLastStart[]>;
   runs(query?: RunsQuery): Promise<RunsPage>;
   run(id: number): Promise<Run>;
+  /** One entry for every day from `from` to `to` inclusive ("YYYY-MM-DD"), empty days too. */
+  dailyTotals(from: string, to: string): Promise<PeriodTotals[]>;
+  /** The months of a year that have data. */
+  monthlyTotals(year: number): Promise<PeriodTotals[]>;
+  /** The years that have data. */
+  yearlyTotals(): Promise<PeriodTotals[]>;
+  zoneSummary(zoneId: number): Promise<ZoneSummary>;
 
   /** Subscribe to the live stream. Returns an unsubscribe function. */
   events(handler: EventHandler): () => void;

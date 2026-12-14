@@ -14,6 +14,8 @@ export const usingMock = import.meta.env.MODE === 'mock';
 /** Development only: something is already happening, so the screens have live state to show. */
 async function seedDemo(mock: MockController): Promise<void> {
   const minutes = (n: number) => n * 60;
+  // A month of past runs first, so the run ids stay in the order they happened.
+  mock.seedHistory();
   await mock.startZone(1, { durationSec: minutes(20), sourceId: 2 });
   await mock.startZone(2, { durationSec: minutes(5), sourceId: 2 });
   await mock.startZone(5, { durationSec: minutes(10), sourceId: 1 }); // waits: the other source is open

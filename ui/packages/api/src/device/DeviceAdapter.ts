@@ -28,6 +28,7 @@ import {
   type OutputInfo,
   type Override,
   type QueueItem,
+  type PeriodTotals,
   type Run,
   type RunningItem,
   type RunsPage,
@@ -47,6 +48,7 @@ import {
   type StartOutcome,
   type Zone,
   type ZoneLastStart,
+  type ZoneSummary,
 } from '../types';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -184,6 +186,11 @@ export class DeviceAdapter implements ControllerAdapter {
   deleteMapImage = (rev?: number) => this.request<SiteMap>('DELETE', '/map/image', undefined, rev);
   lastStarts = () => this.get<ZoneLastStart[]>('/zones/last-starts');
   run = (id: number) => this.get<Run>(`/runs/${id}`);
+  dailyTotals = (from: string, to: string) =>
+    this.get<PeriodTotals[]>(`/history/daily?from=${from}&to=${to}`);
+  monthlyTotals = (year: number) => this.get<PeriodTotals[]>(`/history/monthly?year=${year}`);
+  yearlyTotals = () => this.get<PeriodTotals[]>('/history/yearly');
+  zoneSummary = (zoneId: number) => this.get<ZoneSummary>(`/zones/${zoneId}/summary`);
 
   // ---- Live stream ----
 
