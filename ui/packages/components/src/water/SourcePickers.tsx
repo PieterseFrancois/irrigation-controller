@@ -20,7 +20,11 @@ export function IconPicker({
 }) {
   return (
     <div>
-      <div role="radiogroup" aria-label={label} class="flex flex-wrap gap-3">
+      <div
+        role="radiogroup"
+        aria-label={label}
+        class="grid grid-cols-[repeat(6,minmax(0,3rem))] gap-1 min-[360px]:gap-2 md:gap-3 max-[309px]:grid-cols-[repeat(3,3rem)] max-[309px]:justify-between max-[309px]:gap-2 max-[309px]:px-3"
+      >
         {Object.keys(SOURCE_ICONS).map((name) => {
           const by = taken[name];
           const chosen = name === value;
@@ -35,7 +39,7 @@ export function IconPicker({
               onClick={() => {
                 if (!by) onChange(name);
               }}
-              class={`grid size-12 place-items-center rounded-md ${pressable} ${
+              class={`grid aspect-square w-full place-items-center rounded-md ${pressable} ${
                 chosen
                   ? 'bg-light-fill text-on-light'
                   : by
@@ -70,7 +74,11 @@ export function ColourPicker({
 }) {
   return (
     <div>
-      <div role="radiogroup" aria-label={label} class="flex flex-wrap gap-3">
+      <div
+        role="radiogroup"
+        aria-label={label}
+        class="grid grid-cols-[repeat(6,minmax(0,3rem))] gap-1 min-[360px]:gap-2 md:gap-3 max-[309px]:grid-cols-[repeat(3,3rem)] max-[309px]:justify-between max-[309px]:gap-2 max-[309px]:px-3"
+      >
         {colours.map((c) => {
           const by = taken[c.value];
           const chosen = c.value.toLowerCase() === value.toLowerCase();
@@ -86,7 +94,7 @@ export function ColourPicker({
                 if (!by) onChange(c.value);
               }}
               style={{ backgroundColor: c.value }}
-              class={`grid size-12 place-items-center rounded-full text-on-light ${pressable} ${
+              class={`grid aspect-square w-full place-items-center rounded-full text-on-light ${pressable} ${
                 chosen ? 'ring-2 ring-offset-2 ring-text ring-offset-green-deep' : ''
               } ${by ? 'cursor-not-allowed! border-2 border-dashed border-text opacity-60' : ''}`}
             >
