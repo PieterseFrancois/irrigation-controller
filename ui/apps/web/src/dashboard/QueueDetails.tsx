@@ -16,6 +16,7 @@ export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () =
   const source = store.sourcesById.value.get(item.sourceId);
   const dualSource = store.settings.data.value?.dualSource ?? false;
   const queue = store.queue.data.value ?? [];
+  const zone = store.controllerInfo.data.value?.timeZone.posix;
   const { position, of } = queuePosition(queue, item.id);
   const figure = durationFigure(item.durationSec);
 
@@ -75,7 +76,8 @@ export function QueueDetails({ item, onClose }: { item: QueueItem; onClose: () =
       {estimate?.startAt !== undefined && estimate.endAt !== undefined ? (
         <p class="flex items-center gap-2 text-secondary text-text-muted">
           <Clock size={14} aria-hidden />
-          Starts about {clockTime(estimate.startAt)}, done about {clockTime(estimate.endAt)}
+          Starts about {clockTime(estimate.startAt, zone)}, done about{' '}
+          {clockTime(estimate.endAt, zone)}
         </p>
       ) : null}
 

@@ -151,6 +151,15 @@ describe('doneAtLabel', () => {
   });
 });
 
+describe('clock times on the controllers zone', () => {
+  it('shows a time in the controllers zone, not UTC, once the zone is known', () => {
+    const noonUtc = Date.UTC(2027, 0, 15, 12, 0, 0) / 1000;
+    expect(clockTime(noonUtc, 'SAST-2')).toBe('14:00');
+    expect(clockTime(noonUtc)).toBe('12:00');
+    expect(doneAtLabel(noonUtc, 15 * 60, 'SAST-2')).toBe('Done at 14:15');
+  });
+});
+
 describe('clockTime', () => {
   it('writes the time of day with two digits each', () => {
     expect(clockTime(Date.UTC(2027, 0, 15, 6, 5, 0) / 1000)).toBe('06:05');

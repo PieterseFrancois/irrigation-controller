@@ -142,7 +142,11 @@ export function StartForm({ zone, onClose }: { zone: Zone; onClose: () => void }
           valueSec={choice.durationSec}
           onChange={(durationSec) => setChoice((c) => ({ ...c, durationSec }))}
           maxSec={limits.maxRunSec}
-          doneAt={doneAtLabel(store.nowSec.value, choice.durationSec)}
+          doneAt={doneAtLabel(
+            store.nowSec.value,
+            choice.durationSec,
+            store.controllerInfo.data.value?.timeZone.posix,
+          )}
         />
       </section>
 

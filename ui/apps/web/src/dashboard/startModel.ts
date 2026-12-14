@@ -2,6 +2,7 @@
 import {
   AllowedWater,
   SourceSwitching,
+  posixOffsetMin,
   type Limits,
   type RunningItem,
   type Settings,
@@ -100,15 +101,18 @@ export function willQueue(
   return running.some((r) => r.sourceId !== sourceId);
 }
 
-/** A time of day as "18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
-export function clockTime(sec: number): string {
-  const date = new Date(sec * 1000);
+/**
+ * A time of day as "18:35", on the controller's clock. `posix` is the controller's time zone rule,
+ * and UTC when it is not known yet.
+ */
+export function clockTime(sec: number, posix = 'UTC0'): string {
+  const date = new Date((sec + posixOffsetMin(posix, sec) * 60) * 1000);
   const hh = String(date.getUTCHours()).padStart(2, '0');
   const mm = String(date.getUTCMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
 }
 
-/** "Done at 18:35", in the controller's clock, which the page shows as UTC until time zones arrive. */
-export function doneAtLabel(nowSec: number, durationSec: number): string {
-  return `Done at ${clockTime(nowSec + durationSec)}`;
+/** "Done at 18:35", on the controller's clock. */
+export function doneAtLabel(nowSec: number, durationSec: number, posix = 'UTC0'): string {
+  return `Done at ${clockTime(nowSec + durationSec, posix)}`;
 }
