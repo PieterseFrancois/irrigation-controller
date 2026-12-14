@@ -155,6 +155,19 @@ export function StatusPanel({ notice }: { notice?: ComponentChildren }) {
     measureClosed();
   });
 
+  // The waiting list opens and closes inside a child, which does not render this panel again, so
+  // watch the content itself. Without this the panel keeps its old height and clips the queue.
+  useEffect(() => {
+    const el = content.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const measured = el.scrollHeight;
+      setFullHeight((h) => (h === measured ? h : measured));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   function onDragStart(e: PointerEvent): void {
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const startHeight = expanded ? fullHeight : 0;
@@ -248,7 +261,7 @@ export function StatusPanel({ notice }: { notice?: ComponentChildren }) {
             style={contentHeight === undefined ? undefined : { height: `${contentHeight}px` }}
             // From tablet width the running list and the queue scroll inside the card, between the fixed
             // header and the water line, when there are more of them than room.
-            class={`overflow-hidden md:min-h-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:[scrollbar-color:rgb(255_255_255/0.28)_transparent] md:[scrollbar-width:thin] ${
+            class={`max-h-[55dvh] overflow-x-hidden overflow-y-auto md:max-h-none md:min-h-0 md:flex-1 md:[scrollbar-color:rgb(255_255_255/0.28)_transparent] md:[scrollbar-width:thin] ${
               dragHeight === null ? 'transition-[height] duration-200 ease-out' : ''
             }`}
           >
