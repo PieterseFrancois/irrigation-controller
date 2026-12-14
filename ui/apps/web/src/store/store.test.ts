@@ -6,6 +6,8 @@ import {
   ClockSource,
   MockController,
   SourceState,
+  WifiJoinState,
+  WifiMode,
   type Alert,
   type ControllerEvent,
   type EventHandler,
@@ -207,6 +209,32 @@ describe('live events', () => {
 
     stream.send({ type: 'alert', cleared: 'a' });
     expect(store.alerts.data.value?.map((a) => a.id)).toEqual(['b']);
+  });
+});
+
+describe('the Wi-Fi state', () => {
+  it('loads whether the controller is on a network or on its own hotspot', async () => {
+    mock.setSetupMode(true);
+    const store = connect();
+    await vi.waitFor(() => expect(store.wifi.data.value?.mode).toBe(WifiMode.Hotspot));
+    expect(store.wifi.data.value?.hotspotName).toBe('Irrigation-Setup-A1B2');
+  });
+
+  it('follows a join as the controller reports it', async () => {
+    const store = connect();
+    await vi.waitFor(() => expect(store.wifi.data.value).toBeDefined());
+    const stream = manualStream();
+    store.start();
+    stream.send({
+      type: 'wifi',
+      status: {
+        mode: WifiMode.Station,
+        ssid: 'Cafe Open',
+        join: WifiJoinState.Joined,
+        address: '192.168.1.9',
+      },
+    });
+    expect(store.wifi.data.value).toMatchObject({ ssid: 'Cafe Open', join: WifiJoinState.Joined });
   });
 });
 

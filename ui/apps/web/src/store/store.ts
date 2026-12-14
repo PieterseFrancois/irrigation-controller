@@ -15,6 +15,7 @@ import type {
   Schedule,
   Settings,
   SiteMap,
+  WifiStatus,
   Source,
   SourceStatus,
   Zone,
@@ -65,6 +66,8 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
   const alerts = createResource<Alert[]>(() => controller.alerts());
   const sourceStatus = createResource<SourceStatus[]>(() => controller.sourceStatus());
   const controllerInfo = createResource<ControllerInfo>(() => controller.controllerInfo());
+  /** Whether the controller is on its own setup hotspot or on a home network, and how a join is going. */
+  const wifi = createResource<WifiStatus>(() => controller.wifiStatus());
   /** Where the clock got its time from, and whether it is valid. */
   const clock = createResource<ClockInfo>(() => controller.clock());
   const nextSchedule = createResource<Schedule | null>(() => controller.nextSchedule());
@@ -91,6 +94,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     lastStarts,
     controllerInfo,
     clock,
+    wifi,
   ];
 
   const connection = signal(Connection.Connecting);
@@ -187,6 +191,9 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
         sourceStatus.update((list) => list.map((s) => (s.id === id ? { ...s, state } : s)));
         break;
       }
+      case 'wifi':
+        wifi.set(event.status);
+        break;
       case 'run':
         runsVersion.value += 1;
         lastStarts.update((current) => withRun(current, event.run));
@@ -246,6 +253,7 @@ export function createStore(controller: ControllerAdapter, options: StoreOptions
     lastStarts,
     controllerInfo,
     clock,
+    wifi,
     lastHeardAt,
     connection,
     online,

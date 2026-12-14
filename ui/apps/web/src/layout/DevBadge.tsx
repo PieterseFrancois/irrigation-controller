@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from 'preact/hooks';
-import { AlertKind, ClockSource } from '@irrigation/api';
+import { AlertKind, ClockSource, WifiFailure } from '@irrigation/api';
+import type { JoinOutcome } from '@irrigation/api';
 import { devMock, usingMock } from '../lib/controller';
 
 const buttonClass = 'cursor-pointer rounded-sm border border-edge px-2 py-1 hover:bg-glass';
 
 type FaultStep = 'None' | 'Fault' | 'Latched';
+
+/** How the next Wi-Fi join is made to end, for trying every screen of the setup. */
+const JOINS: { outcome: JoinOutcome | undefined; label: string }[] = [
+  { outcome: undefined, label: 'by password' },
+  { outcome: 'Joined', label: 'works' },
+  { outcome: WifiFailure.WrongPassword, label: 'wrong password' },
+  { outcome: WifiFailure.NetworkNotFound, label: 'not found' },
+  { outcome: WifiFailure.NoAddress, label: 'no address' },
+  { outcome: WifiFailure.TimedOut, label: 'timed out' },
+];
 
 /**
  * Development only. Says which controller the app is using, so a mock is never mistaken for the
@@ -21,13 +32,19 @@ export function DevBadge() {
   const [override, setOverride] = useState(false);
   const [fault, setFault] = useState<FaultStep>('None');
   const [clockSource, setClockSource] = useState<ClockSource>(ClockSource.Network);
-  // While quiet, count up so the 30 seconds before the offline banner can be seen.
+  const [setup, setSetup] = useState(() =>
+    new URLSearchParams(window.location.search).has('setup'),
+  );
+  const [join, setJoin] = useState(0);
+  // While quiet, count up so the 30 seconds before the offline banner can be seen. Open, keep up with
+  // the mock, which can cut itself off, as a controller does when it leaves its hotspot.
   useEffect(() => {
-    if (quietSince === null) return;
+    if (quietSince === null && !open) return;
     const timer = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(timer);
-  }, [quietSince]);
+  }, [quietSince, open]);
   if (!import.meta.env.DEV) return null;
+  const quiet = devMock ? !devMock.isReachable() : false;
   const secondsQuiet = quietSince === null ? 0 : Math.floor((Date.now() - quietSince) / 1000);
 
   const raise = (id: string, code: string, message: string): void =>
@@ -94,11 +111,11 @@ export function DevBadge() {
             type="button"
             class={buttonClass}
             onClick={() => {
-              devMock?.setReachable(quietSince !== null);
-              setQuietSince(quietSince === null ? Date.now() : null);
+              devMock?.setReachable(quiet);
+              setQuietSince(quiet ? null : Date.now());
             }}
           >
-            {quietSince !== null ? 'Reconnect' : 'Go quiet'}
+            {quiet ? 'Reconnect' : 'Go quiet'}
           </button>
           <button
             type="button"
@@ -112,6 +129,27 @@ export function DevBadge() {
           </button>
           <button type="button" class={buttonClass} onClick={stepClock}>
             Clock: {clockSource}
+          </button>
+          <button
+            type="button"
+            class={buttonClass}
+            onClick={() => {
+              devMock?.setSetupMode(!setup);
+              setSetup(!setup);
+            }}
+          >
+            Setup: {setup ? 'on' : 'off'}
+          </button>
+          <button
+            type="button"
+            class={buttonClass}
+            onClick={() => {
+              const next = (join + 1) % JOINS.length;
+              devMock?.setNextJoin(JOINS[next]?.outcome);
+              setJoin(next);
+            }}
+          >
+            Next join: {JOINS[join]?.label}
           </button>
           <button type="button" class={buttonClass} onClick={stepFault}>
             {fault === 'None' ? 'Fault' : fault === 'Fault' ? 'Latch fault' : 'Remove fault'}
