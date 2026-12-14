@@ -31,7 +31,7 @@ export enum Connection {
 }
 
 export type StoreOptions = {
-  /** Silence longer than this means offline. The device sends a heartbeat every 5 s. Default 15 s. */
+  /** Silence longer than this means offline. The device sends a heartbeat every 10 s. Default 30 s. */
   heartbeatTimeoutMs?: number;
   /** Seconds since 1970 on this device's clock. Inject in tests. */
   wallClock?: () => number;
@@ -44,7 +44,7 @@ export type StoreOptions = {
  * is repaired.
  */
 export function createStore(controller: ControllerAdapter, options: StoreOptions = {}) {
-  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 15_000;
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? 30_000;
   const wallClock = options.wallClock ?? (() => Date.now() / 1000);
 
   // Configuration

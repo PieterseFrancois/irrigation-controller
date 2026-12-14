@@ -241,7 +241,7 @@ export class MockController implements ControllerAdapter {
       this.setBypass({ armed: false });
     }
     this.ticks += 1;
-    if (this.ticks % 5 === 0) this.emit({ type: 'heartbeat' });
+    if (this.ticks % 10 === 0) this.emit({ type: 'heartbeat' });
   }
 
   /**

@@ -495,10 +495,10 @@ describe('events', () => {
     expect(seen).toHaveLength(count);
   });
 
-  it('sends a heartbeat every five seconds', () => {
+  it('sends a heartbeat every ten seconds', () => {
     const seen: ControllerEvent[] = [];
     mock.events((e) => seen.push(e));
-    for (let i = 0; i < 10; i++) advance(1);
+    for (let i = 0; i < 20; i++) advance(1);
     expect(seen.filter((e) => e.type === 'heartbeat')).toHaveLength(2);
   });
 });
@@ -780,7 +780,7 @@ describe('reachability', () => {
     vi.advanceTimersByTime(30_000);
     expect(seen.filter((e) => e.type === 'heartbeat')).toEqual([]);
     mock.setReachable(true);
-    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(10_000);
     expect(seen.filter((e) => e.type === 'heartbeat')).toHaveLength(1);
     mock.stop();
     vi.useRealTimers();

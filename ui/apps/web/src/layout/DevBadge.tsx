@@ -21,7 +21,7 @@ export function DevBadge() {
   const [override, setOverride] = useState(false);
   const [fault, setFault] = useState<FaultStep>('None');
   const [clockSource, setClockSource] = useState<ClockSource>(ClockSource.Network);
-  // While quiet, count up so the 15 seconds before the offline banner can be seen.
+  // While quiet, count up so the 30 seconds before the offline banner can be seen.
   useEffect(() => {
     if (quietSince === null) return;
     const timer = setInterval(() => setTick((n) => n + 1), 1000);
@@ -84,7 +84,7 @@ export function DevBadge() {
       {quietSince !== null ? (
         <p role="status">
           {secondsQuiet < 15
-            ? `Quiet for ${secondsQuiet} s. Offline at 15 s.`
+            ? `Quiet for ${secondsQuiet} s. Offline at 30 s.`
             : 'Quiet. The app should be offline now.'}
         </p>
       ) : null}

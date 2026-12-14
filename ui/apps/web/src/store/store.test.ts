@@ -229,16 +229,16 @@ describe('connection', () => {
   it('goes offline after silence and recovers on the next event', () => {
     vi.useFakeTimers();
     const stream = manualStream();
-    const store = connect({ heartbeatTimeoutMs: 15_000 });
+    const store = connect({ heartbeatTimeoutMs: 30_000 });
     expect(store.connection.value).toBe(Connection.Connecting);
 
     stream.send({ type: 'heartbeat' });
     expect(store.connection.value).toBe(Connection.Online);
 
-    vi.advanceTimersByTime(14_999);
+    vi.advanceTimersByTime(29_999);
     expect(store.connection.value).toBe(Connection.Online);
     stream.send({ type: 'heartbeat' }); // resets the silence timer
-    vi.advanceTimersByTime(14_999);
+    vi.advanceTimersByTime(29_999);
     expect(store.connection.value).toBe(Connection.Online);
 
     expect(store.online.value).toBe(true);
@@ -251,29 +251,29 @@ describe('connection', () => {
     expect(store.online.value).toBe(true);
   });
 
-  it('goes offline 15 seconds after the mock controller stops sending heartbeats', () => {
+  it('goes offline 30 seconds after the mock controller stops sending heartbeats', () => {
     vi.useFakeTimers();
     const store = connect();
-    mock.start(); // the real timer that sends a heartbeat every 5 seconds
-    vi.advanceTimersByTime(20_000);
+    mock.start(); // the real timer that sends a heartbeat every 10 seconds
+    vi.advanceTimersByTime(40_000);
     expect(store.connection.value).toBe(Connection.Online);
 
     mock.stop();
-    vi.advanceTimersByTime(14_000);
+    vi.advanceTimersByTime(29_000);
     expect(store.connection.value).toBe(Connection.Online);
     vi.advanceTimersByTime(2_000);
     expect(store.connection.value).toBe(Connection.Offline);
 
     mock.start();
-    vi.advanceTimersByTime(5_000);
+    vi.advanceTimersByTime(10_000);
     expect(store.connection.value).toBe(Connection.Online);
   });
 
   it('goes offline when the stream never starts', () => {
     vi.useFakeTimers();
     manualStream();
-    const store = connect({ heartbeatTimeoutMs: 15_000 });
-    vi.advanceTimersByTime(15_000);
+    const store = connect({ heartbeatTimeoutMs: 30_000 });
+    vi.advanceTimersByTime(30_000);
     expect(store.connection.value).toBe(Connection.Offline);
   });
 
