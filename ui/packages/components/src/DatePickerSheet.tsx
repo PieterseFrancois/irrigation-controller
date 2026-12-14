@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-preact';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Button } from './Button';
 import {
@@ -31,6 +31,17 @@ export type DatePickerSheetProps = {
   years?: { from: number; to: number };
   /** Called with "YYYY-MM-DD" when the person confirms. */
   onConfirm: (date: string) => void;
+  /** The sheet's heading. Default "Date". */
+  title?: string;
+  /** Quick choices over the calendar, for example "1 week". Tapping one chooses its date. */
+  chips?: { label: string; iso: string }[];
+  /** A line under the calendar about the date chosen, in place of the Today and Chosen key. */
+  note?: (iso: string) => string;
+  /** The words on the button, from the date chosen. Default "Set Saturday 12 Dec". */
+  confirmLabel?: (iso: string) => string;
+  /** A last choice under the button, for example Clear pause. Leave it out to have none. */
+  onClear?: () => void;
+  clearLabel?: string;
 };
 
 const roundButton = `${pressable} inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-edge hover:bg-glass disabled:cursor-not-allowed disabled:border-dashed disabled:text-text-muted disabled:hover:bg-transparent`;
@@ -57,7 +68,11 @@ export function DatePickerSheet(props: DatePickerSheetProps) {
   }, [open]);
 
   return (
-    <Sheet open={open} onClose={onClose} title={view === 'Days' ? 'Date' : 'Jump to a month'}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={view === 'Days' ? (props.title ?? 'Date') : 'Jump to a month'}
+    >
       {open && view === 'Days' ? (
         <Days
           {...props}
@@ -69,6 +84,19 @@ export function DatePickerSheet(props: DatePickerSheetProps) {
           onConfirm={(date) => {
             props.onConfirm(date);
             onClose();
+          }}
+          onClear={
+            props.onClear
+              ? () => {
+                  props.onClear?.();
+                  onClose();
+                }
+              : undefined
+          }
+          onChip={(iso) => {
+            setChosen(iso);
+            const d = parseIso(iso);
+            if (d) setCursor({ year: d.year, month: d.month });
           }}
         />
       ) : null}
@@ -96,18 +124,42 @@ function Days({
   onMove,
   onJump,
   onConfirm,
+  chips,
+  note,
+  confirmLabel,
+  onClear,
+  clearLabel,
+  onChip,
 }: DatePickerSheetProps & {
   cursor: { year: number; month: number };
   chosen: string;
   onChoose: (iso: string) => void;
   onMove: (n: number) => void;
   onJump: () => void;
+  onChip: (iso: string) => void;
 }) {
   const weeks = monthGrid(cursor.year, cursor.month);
   const outOfRange = (iso: string): boolean =>
     (min !== undefined && iso < min) || (max !== undefined && iso > max);
   return (
     <>
+      {chips && chips.length > 0 ? (
+        <div class="mb-4 flex flex-wrap gap-2">
+          {chips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={() => onChip(chip.iso)}
+              aria-pressed={chosen === chip.iso}
+              class={`${pressable} min-h-touch rounded-pill border px-4 text-label ${
+                chosen === chip.iso ? 'border-text bg-glass' : 'border-edge hover:bg-glass'
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div class="mb-3 flex items-center justify-between gap-3">
         <button
           type="button"
@@ -167,17 +219,33 @@ function Days({
           ),
         )}
       </div>
-      <div class="mt-3 mb-4 flex items-center justify-center gap-5 text-secondary text-text-muted">
-        <span class="inline-flex items-center gap-2">
-          <span aria-hidden class="size-4 rounded-sm border-[1.5px] border-text" /> Today
-        </span>
-        <span class="inline-flex items-center gap-2">
-          <span aria-hidden class="size-4 rounded-sm bg-light-fill" /> Chosen
-        </span>
-      </div>
+      {note && parseIso(chosen) ? (
+        <p class="mt-3 mb-4 flex items-start gap-2 text-secondary text-text-muted">
+          <Info size={16} aria-hidden class="mt-0.5 shrink-0" />
+          {note(chosen)}
+        </p>
+      ) : (
+        <div class="mt-3 mb-4 flex items-center justify-center gap-5 text-secondary text-text-muted">
+          <span class="inline-flex items-center gap-2">
+            <span aria-hidden class="size-4 rounded-sm border-[1.5px] border-text" /> Today
+          </span>
+          <span class="inline-flex items-center gap-2">
+            <span aria-hidden class="size-4 rounded-sm bg-light-fill" /> Chosen
+          </span>
+        </div>
+      )}
       <Button block disabled={!parseIso(chosen)} onClick={() => onConfirm(chosen)}>
-        Set {shortDateLabel(chosen)}
+        {confirmLabel ? confirmLabel(chosen) : `Set ${shortDateLabel(chosen)}`}
       </Button>
+      {onClear ? (
+        <button
+          type="button"
+          onClick={onClear}
+          class="mx-auto mt-2 flex min-h-touch cursor-pointer items-center px-4 text-label text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        >
+          {clearLabel ?? 'Clear'}
+        </button>
+      ) : null}
     </>
   );
 }

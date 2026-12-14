@@ -16,7 +16,12 @@ afterEach(() => {
   host.remove();
 });
 
-type Extra = { min?: string; max?: string };
+type Extra = Partial<
+  Pick<
+    Parameters<typeof DatePickerSheet>[0],
+    'min' | 'max' | 'title' | 'chips' | 'note' | 'confirmLabel' | 'onClear' | 'clearLabel'
+  >
+>;
 const show = (value: string, onConfirm = vi.fn(), onClose = vi.fn(), extra: Extra = {}) =>
   act(() =>
     render(
@@ -118,5 +123,46 @@ describe('DatePickerSheet, jumping to a month', () => {
     ]);
     await act(() => years[1]!.click());
     expect(button('Show June 2025')).toBeDefined();
+  });
+});
+
+describe('DatePickerSheet, for pausing', () => {
+  const extra: Extra = {
+    title: 'Pause until',
+    chips: [
+      { label: '1 week', iso: '2026-12-15' },
+      { label: '1 month', iso: '2027-01-08' },
+    ],
+    note: (iso) => `No runs before ${iso}.`,
+    confirmLabel: (iso) => `Pause until ${iso}`,
+    clearLabel: 'Clear pause',
+  };
+
+  it('has its own heading, quick choices that pick a date and its month, and its own words', async () => {
+    const onConfirm = vi.fn();
+    await show('2026-12-12', onConfirm, vi.fn(), extra);
+    expect(host.textContent).toContain('Pause until');
+    expect(button('1 week')).toBeDefined();
+    await act(() => button('1 month')?.click());
+    // The calendar moves to the month of the choice, and the note and button follow it.
+    expect(host.textContent).toContain('January 2027');
+    expect(host.textContent).toContain('No runs before 2027-01-08.');
+    expect(host.textContent).not.toContain('Chosen');
+    await act(() => button('Pause until 2027-01-08')?.click());
+    expect(onConfirm).toHaveBeenCalledWith('2027-01-08');
+  });
+
+  it('offers to clear, which closes the sheet', async () => {
+    const onClear = vi.fn();
+    const onClose = vi.fn();
+    await show('2026-12-12', vi.fn(), onClose, { ...extra, onClear });
+    await act(() => button('Clear pause')?.click());
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('has no Clear when it was not given one', async () => {
+    await show('2026-12-12', vi.fn(), vi.fn(), extra);
+    expect(button('Clear pause')).toBeUndefined();
   });
 });
