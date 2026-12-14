@@ -20,7 +20,7 @@ export function normalise(text: string): string {
  * number exactly ("1" finds zone 1, not 10 to 19) or appear in its name. Anything else matches
  * part of the name.
  */
-export function matchesSearch(zone: Zone, query: string): boolean {
+export function matchesSearch(zone: Pick<Zone, 'name' | 'output'>, query: string): boolean {
   const q = normalise(query);
   if (q === '') return true;
   const name = normalise(zone.name);
