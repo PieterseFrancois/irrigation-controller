@@ -38,6 +38,9 @@ import {
   type Settings,
   type MapLayout,
   type SiteMap,
+  type WifiJoinRequest,
+  type WifiNetwork,
+  type WifiStatus,
   type Source,
   type SourceId,
   type SourceStatus,
@@ -59,6 +62,7 @@ const STREAM_EVENTS = [
   'alert',
   'sourceStatus',
   'run',
+  'wifi',
   'config',
 ] as const;
 
@@ -104,6 +108,12 @@ export class DeviceAdapter implements ControllerAdapter {
   setClock = (now: number) => this.request<ClockInfo>('PUT', '/controller/clock', { now });
   controllerInfo = () => this.get<ControllerInfo>('/controller');
   licences = () => this.get<Licence[]>('/licences');
+  setControllerName = (name: string) =>
+    this.request<ControllerInfo>('PUT', '/controller/name', { name });
+  wifiStatus = () => this.get<WifiStatus>('/wifi');
+  wifiNetworks = () => this.get<WifiNetwork[]>('/wifi/networks');
+  joinWifi = (request: WifiJoinRequest) => this.request<WifiStatus>('PUT', '/wifi', request);
+  cancelWifi = () => this.request<WifiStatus>('DELETE', '/wifi');
   setTimeZone = (zone: TimeZoneSetting) =>
     this.request<ControllerInfo>('PUT', '/controller/timezone', zone);
 
@@ -214,6 +224,8 @@ function toControllerEvent(name: (typeof STREAM_EVENTS)[number], data: unknown):
       return { type: 'sourceStatus', ...(data as Pick<SourceStatus, 'id' | 'state'>) };
     case 'run':
       return { type: 'run', run: data as Run };
+    case 'wifi':
+      return { type: 'wifi', status: data as WifiStatus };
     case 'config':
       return {
         type: 'config',

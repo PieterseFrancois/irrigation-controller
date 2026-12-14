@@ -89,6 +89,8 @@ export enum ErrorCode {
   ConfirmationRequired = 'ConfirmationRequired',
   /** The clock is kept by network time, so it cannot be set by hand. */
   ClockManagedByNetwork = 'ClockManagedByNetwork',
+  /** A join to a network is already under way. */
+  WifiBusy = 'WifiBusy',
   /** A map layout broke a rule. `field` names the part and `reason` says which rule. */
   MapInvalid = 'MapInvalid',
   RevisionMismatch = 'RevisionMismatch',
@@ -272,11 +274,62 @@ export type WifiInfo = {
   rssi: number;
 };
 
+/** Whether the controller is on its own setup hotspot or joined to a home network. */
+export enum WifiMode {
+  /** No usable network: the controller runs its own hotspot and shows the first-run setup. */
+  Hotspot = 'Hotspot',
+  /** Joined to a home network. */
+  Station = 'Station',
+}
+
+/** Where a join to a network has got to. */
+export enum WifiJoinState {
+  Idle = 'Idle',
+  Joining = 'Joining',
+  Joined = 'Joined',
+  Failed = 'Failed',
+}
+
+/** Why a join failed. */
+export enum WifiFailure {
+  WrongPassword = 'WrongPassword',
+  NetworkNotFound = 'NetworkNotFound',
+  /** Joined, but the router gave no address. */
+  NoAddress = 'NoAddress',
+  TimedOut = 'TimedOut',
+}
+
+/** A network the controller can see. It only sees 2.4 GHz. */
+export type WifiNetwork = { ssid: string; rssi: number; secured: boolean };
+
+/** What a join asks for. The password is never read back. A hidden or open network has none. */
+export type WifiJoinRequest = { ssid: string; password?: string };
+
+/**
+ * The state of the controller's Wi-Fi. In `Hotspot` mode the setup shows. After a join works, `ssid`,
+ * `address` and `hostName` say where to find the controller on the home network.
+ */
+export type WifiStatus = {
+  mode: WifiMode;
+  /** The home network the controller is joined to, or being joined to. */
+  ssid?: string;
+  /** The name of the controller's own hotspot, in Hotspot mode, for example Irrigation-Setup-A1B2. */
+  hotspotName?: string;
+  join: WifiJoinState;
+  failure?: WifiFailure;
+  /** The address on the home network, once joined. */
+  address?: string;
+  /** A friendlier name for it, for example irrigation-a1b2.local. */
+  hostName?: string;
+};
+
 /** The controller's time zone: its name, and the POSIX rule that says when the clocks change. */
 export type TimeZoneSetting = { name: string; posix: string };
 
 /** What the Controller page shows. Read only, apart from the time zone. */
 export type ControllerInfo = {
+  /** What the owner called it, if they did. */
+  name?: string;
   wifi: WifiInfo;
   ipAddress: string;
   timeZone: TimeZoneSetting;

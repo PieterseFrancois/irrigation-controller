@@ -24,6 +24,9 @@ import type {
   Settings,
   MapLayout,
   SiteMap,
+  WifiJoinRequest,
+  WifiNetwork,
+  WifiStatus,
   Source,
   SourceId,
   SourceStatus,
@@ -65,6 +68,7 @@ export type ControllerEvent =
   | { type: 'alert'; cleared: string }
   | { type: 'sourceStatus'; id: SourceId; state: SourceState }
   | { type: 'run'; run: Run }
+  | { type: 'wifi'; status: WifiStatus }
   | {
       type: 'config';
       resource: 'Zones' | 'Sources' | 'Settings' | 'Schedules' | 'Map' | 'Controller';
@@ -109,6 +113,17 @@ export interface ControllerAdapter {
   /** Set the clock by hand, in Unix seconds. Refused while network time is keeping it. */
   setClock(now: number): Promise<ClockInfo>;
   controllerInfo(): Promise<ControllerInfo>;
+  /** Name the controller, or clear the name with an empty string. */
+  setControllerName(name: string): Promise<ControllerInfo>;
+
+  // Wi-Fi
+  wifiStatus(): Promise<WifiStatus>;
+  /** The networks the controller can see now. A scan can pause the hotspot for a few seconds. */
+  wifiNetworks(): Promise<WifiNetwork[]>;
+  /** Start joining a network. The result arrives as `wifi` events. */
+  joinWifi(request: WifiJoinRequest): Promise<WifiStatus>;
+  /** Stop joining. The controller stays where it was. */
+  cancelWifi(): Promise<WifiStatus>;
   licences(): Promise<Licence[]>;
 
   // Configuration

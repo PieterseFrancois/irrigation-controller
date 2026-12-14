@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MockController } from './MockController';
 import type { ControllerEvent } from '../adapter';
 import {
@@ -17,6 +17,9 @@ import {
   ScheduleWarning,
   SourceState,
   SourceSwitching,
+  WifiFailure,
+  WifiJoinState,
+  WifiMode,
   type ScheduleDraft,
 } from '../types';
 
@@ -1075,5 +1078,201 @@ describe('search and filters', () => {
       limits: { outputCount: 24 },
     });
     expect((await mock.settings()).searchAndFilters).toBe(true);
+  });
+});
+
+describe('the controller on its own hotspot', () => {
+  const setup = (options: ConstructorParameters<typeof MockController>[0] = {}) =>
+    new MockController({ now: () => now, setup: true, seed: 'SourcesOnly', ...options });
+
+  it('starts with no network, no name and a clock that was never set', async () => {
+    const mock = setup();
+    const status = await mock.wifiStatus();
+    expect(status).toMatchObject({
+      mode: WifiMode.Hotspot,
+      hotspotName: 'Irrigation-Setup-A1B2',
+      join: WifiJoinState.Idle,
+    });
+    expect(status.ssid).toBeUndefined();
+    const info = await mock.controllerInfo();
+    expect(info.name).toBeUndefined();
+    expect(info.wifi.ssid).toBe('');
+    expect(info.ipAddress).toBe('192.168.4.1');
+    expect((await mock.clock()).clockValid).toBe(false);
+    // With no network time, the clock can be set by hand.
+    await expect(mock.setClock(1_800_000_000)).resolves.toMatchObject({ clockValid: true });
+  });
+
+  it('sees the networks, strongest first, and only one of them open', async () => {
+    const list = await setup().wifiNetworks();
+    expect(list.map((n) => n.ssid)).toEqual([
+      'Home Fibre 2.4',
+      'Home Fibre Guest',
+      'Cafe Open',
+      'Neighbour_5',
+      'Garden Extender',
+    ]);
+    expect(list.filter((n) => !n.secured).map((n) => n.ssid)).toEqual(['Cafe Open']);
+  });
+
+  describe('joining a network', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const watch = (mock: MockController) => {
+      const seen: ControllerEvent[] = [];
+      mock.events((e) => seen.push(e));
+      return () => seen.flatMap((e) => (e.type === 'wifi' ? [e.status] : []));
+    };
+
+    it('says it is joining, then that it joined, with where to find the controller', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      const started = await mock.joinWifi({ ssid: 'Home Fibre 2.4', password: 'correct horse' });
+      expect(started.join).toBe(WifiJoinState.Joining);
+      vi.advanceTimersByTime(100);
+      const last = statuses().at(-1)!;
+      expect(last).toMatchObject({
+        mode: WifiMode.Station,
+        ssid: 'Home Fibre 2.4',
+        join: WifiJoinState.Joined,
+        address: '192.168.1.52',
+        hostName: 'irrigation-a1b2.local',
+      });
+      expect(statuses().map((s) => s.join)).toEqual([WifiJoinState.Joining, WifiJoinState.Joined]);
+      // The password is never sent back.
+      expect(JSON.stringify(last)).not.toContain('correct horse');
+    });
+
+    it('fails with a wrong password, and is still on its hotspot', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      await mock.joinWifi({ ssid: 'Home Fibre 2.4', password: 'wrong password' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)).toMatchObject({
+        mode: WifiMode.Hotspot,
+        join: WifiJoinState.Failed,
+        failure: WifiFailure.WrongPassword,
+      });
+    });
+
+    it('fails for a network it cannot find, and joins a hidden one typed by name', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      await mock.joinWifi({ ssid: 'Nowhere', password: 'password123' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)?.failure).toBe(WifiFailure.NetworkNotFound);
+      await mock.joinWifi({ ssid: 'Hidden Garden', password: 'password123' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)?.join).toBe(WifiJoinState.Joined);
+    });
+
+    it('can be told how the next join ends, whatever is typed', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      mock.setNextJoin(WifiFailure.NoAddress);
+      await mock.joinWifi({ ssid: 'Home Fibre 2.4', password: 'correct horse' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)?.failure).toBe(WifiFailure.NoAddress);
+      // It was for one join only.
+      await mock.joinWifi({ ssid: 'Home Fibre 2.4', password: 'correct horse' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)?.join).toBe(WifiJoinState.Joined);
+    });
+
+    it('joins an open network with no password', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      await mock.joinWifi({ ssid: 'Cafe Open' });
+      vi.advanceTimersByTime(100);
+      expect(statuses().at(-1)?.join).toBe(WifiJoinState.Joined);
+    });
+
+    it('refuses what cannot work, and a second join while one is under way', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      await expect(mock.joinWifi({ ssid: '  ' })).rejects.toMatchObject({
+        status: 400,
+        field: 'ssid',
+      });
+      await expect(
+        mock.joinWifi({ ssid: 'Home Fibre 2.4', password: 'short' }),
+      ).rejects.toMatchObject({
+        status: 400,
+        field: 'password',
+      });
+      await expect(mock.joinWifi({ ssid: 'Home Fibre 2.4' })).rejects.toMatchObject({
+        status: 400,
+        field: 'password',
+      });
+      await mock.joinWifi({ ssid: 'Cafe Open' });
+      await expect(mock.joinWifi({ ssid: 'Cafe Open' })).rejects.toMatchObject({
+        status: 409,
+        code: ErrorCode.WifiBusy,
+      });
+    });
+
+    it('stops joining when cancelled, and nothing more is said', async () => {
+      const mock = setup({ wifiJoinMs: 100 });
+      const statuses = watch(mock);
+      await mock.joinWifi({ ssid: 'Cafe Open' });
+      const cancelled = await mock.cancelWifi();
+      expect(cancelled).toMatchObject({ mode: WifiMode.Hotspot, join: WifiJoinState.Idle });
+      vi.advanceTimersByTime(500);
+      expect(statuses().map((s) => s.join)).toEqual([WifiJoinState.Joining, WifiJoinState.Idle]);
+    });
+
+    it('cuts the page off after it joins, when set to hand over, as a real controller does', async () => {
+      const mock = setup({ wifiJoinMs: 100, wifiHandoverMs: 50 });
+      await mock.joinWifi({ ssid: 'Cafe Open' });
+      vi.advanceTimersByTime(100);
+      await expect(mock.wifiStatus()).resolves.toMatchObject({ join: WifiJoinState.Joined });
+      vi.advanceTimersByTime(50);
+      await expect(mock.wifiStatus()).rejects.toThrow('Failed to fetch');
+    });
+
+    it('moves a controller already on a network to the new one, and reports the new address', async () => {
+      const mock = new MockController({ now: () => now, wifiJoinMs: 100 });
+      expect((await mock.wifiStatus()).mode).toBe(WifiMode.Station);
+      await mock.joinWifi({ ssid: 'Home Fibre Guest', password: 'password123' });
+      vi.advanceTimersByTime(100);
+      expect(await mock.wifiStatus()).toMatchObject({
+        ssid: 'Home Fibre Guest',
+        address: '192.168.1.77',
+      });
+      expect((await mock.controllerInfo()).wifi.ssid).toBe('Home Fibre Guest');
+    });
+  });
+
+  it('can be put into and out of setup mode, and says so', async () => {
+    const mock = new MockController({ now: () => now });
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+    mock.setSetupMode(true);
+    expect((await mock.wifiStatus()).mode).toBe(WifiMode.Hotspot);
+    expect(seen).toContainEqual(expect.objectContaining({ type: 'wifi' }));
+    mock.setSetupMode(false);
+    expect(await mock.wifiStatus()).toMatchObject({ mode: WifiMode.Station, ssid: 'Home network' });
+  });
+});
+
+describe('naming the controller', () => {
+  it('names it, clears the name, and tidies spaces', async () => {
+    const mock = new MockController({ now: () => now });
+    expect((await mock.setControllerName('  Back   garden ')).name).toBe('Back garden');
+    expect((await mock.controllerInfo()).name).toBe('Back garden');
+    expect((await mock.setControllerName('')).name).toBeUndefined();
+  });
+
+  it('refuses a name that is not allowed, and says which rule it broke', async () => {
+    const mock = new MockController({ now: () => now });
+    await expect(mock.setControllerName('<script>')).rejects.toMatchObject({
+      status: 400,
+      code: ErrorCode.NameInvalid,
+      field: 'name',
+      reason: NameInvalidReason.InvalidCharacter,
+    });
+    await expect(mock.setControllerName('x'.repeat(25))).rejects.toMatchObject({
+      reason: NameInvalidReason.TooLong,
+    });
   });
 });

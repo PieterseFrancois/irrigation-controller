@@ -54,6 +54,12 @@ import {
   MapShape,
   MAP_LIMITS,
   type SiteMap,
+  WifiFailure,
+  WifiJoinState,
+  type WifiJoinRequest,
+  WifiMode,
+  type WifiNetwork,
+  type WifiStatus,
   type Source,
   type SourceId,
   type SourceStatus,
@@ -98,7 +104,30 @@ export type MockOptions = {
   demoZones?: number;
   /** Seconds a bypass stays armed. Default 60 (a firmware setting on the device). */
   bypassTimeoutSec?: number;
+  /** Start as a controller on its own setup hotspot, with no network, no name and no clock. */
+  setup?: boolean;
+  /** How long a join to a network takes, in ms. Default 1500. */
+  wifiJoinMs?: number;
+  /**
+   * After a join works, how long until the controller leaves the network the page is on, which
+   * cuts the page off, as it does for real. 0 means it never does. Default 0.
+   */
+  wifiHandoverMs?: number;
 };
+
+/** The networks the mock can see. The names are example names. */
+const MOCK_NETWORKS: WifiNetwork[] = [
+  { ssid: 'Home Fibre 2.4', rssi: -45, secured: true },
+  { ssid: 'Home Fibre Guest', rssi: -58, secured: true },
+  { ssid: 'Neighbour_5', rssi: -68, secured: true },
+  { ssid: 'Garden Extender', rssi: -78, secured: true },
+  { ssid: 'Cafe Open', rssi: -60, secured: false },
+];
+/** A network that is not listed, because it is hidden, but can be joined by typing its name. */
+const HIDDEN_NETWORK = 'Hidden Garden';
+
+/** How a join ends: it works, or it fails for a reason. */
+export type JoinOutcome = 'Joined' | WifiFailure;
 
 type RunningRec = RunningItem & { origin: QueueOrigin; scheduleId?: number };
 
@@ -187,6 +216,19 @@ export class MockController implements ControllerAdapter {
   private nextRunId = 1;
   private nextQueueId = 1;
 
+  // Wi-Fi
+  private wifiMode = WifiMode.Station;
+  private wifiSsid = 'Home network';
+  private wifiRssi = -58;
+  private address = '192.168.1.40';
+  private joinState = WifiJoinState.Idle;
+  private joinFailure: WifiFailure | undefined;
+  private joinTimer: ReturnType<typeof setTimeout> | undefined;
+  private nextJoin: JoinOutcome | undefined;
+  private controllerName: string | undefined;
+  private readonly wifiJoinMs: number;
+  private readonly wifiHandoverMs: number;
+
   private handlers = new Set<EventHandler>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private ticks = 0;
@@ -206,9 +248,17 @@ export class MockController implements ControllerAdapter {
       maxValvesEnergised: 6,
       ...options.limits,
     };
+    this.wifiJoinMs = options.wifiJoinMs ?? 1500;
+    this.wifiHandoverMs = options.wifiHandoverMs ?? 0;
     this.bootedAt = this.now();
     const seed = options.seed ?? true;
     if (seed) this.seed(seed === 'SourcesOnly', options.demoZones ?? 8);
+    if (options.setup) this.setSetupMode(true);
+  }
+
+  /** Whether the controller can be reached, which a controller on a hotspot stops being for a page it was setting up. */
+  isReachable(): boolean {
+    return this.reachable;
   }
 
   /** Start the one second timer that completes runs and expires the bypass. */
@@ -337,6 +387,145 @@ export class MockController implements ControllerAdapter {
 
   controllerInfo = () => this.respond((): ControllerInfo => this.info());
 
+  setControllerName = (name: string) =>
+    this.respond((): ControllerInfo => {
+      const raw = name.trim();
+      if (raw.length === 0) {
+        this.controllerName = undefined;
+      } else {
+        const checked = checkName(raw, this.lim.nameMaxLength);
+        if (!checked.ok) {
+          fail(400, ErrorCode.NameInvalid, 'That name is not allowed.', {
+            field: 'name',
+            reason: checked.reason,
+          });
+        }
+        this.controllerName = checked.name;
+      }
+      this.emit({ type: 'config', resource: 'Controller', rev: 0 });
+      return this.info();
+    });
+
+  // ---- Wi-Fi ----
+
+  private wifiStatusNow(): WifiStatus {
+    const status: WifiStatus = { mode: this.wifiMode, join: this.joinState };
+    if (this.wifiMode === WifiMode.Hotspot) status.hotspotName = 'Irrigation-Setup-A1B2';
+    if (this.joinState === WifiJoinState.Failed) status.failure = this.joinFailure;
+    if (this.wifiSsid) status.ssid = this.wifiSsid;
+    if (this.joinState === WifiJoinState.Joined) {
+      status.address = this.address;
+      status.hostName = 'irrigation-a1b2.local';
+    }
+    return status;
+  }
+
+  private emitWifi(): void {
+    this.emit({ type: 'wifi', status: this.wifiStatusNow() });
+  }
+
+  wifiStatus = () => this.respond((): WifiStatus => this.wifiStatusNow());
+
+  wifiNetworks = () =>
+    this.respond((): WifiNetwork[] => [...MOCK_NETWORKS].sort((a, b) => b.rssi - a.rssi));
+
+  joinWifi = (request: WifiJoinRequest) =>
+    this.respond((): WifiStatus => {
+      if (this.joinState === WifiJoinState.Joining) {
+        fail(409, ErrorCode.WifiBusy, 'The controller is already joining a network.');
+      }
+      const ssid = request.ssid?.trim();
+      if (!ssid || ssid.length > 32) {
+        fail(400, ErrorCode.InvalidValue, 'A network name is 1 to 32 characters.', {
+          field: 'ssid',
+        });
+      }
+      const password = request.password;
+      if (password !== undefined && (password.length < 8 || password.length > 63)) {
+        fail(400, ErrorCode.InvalidValue, 'A password is 8 to 63 characters.', {
+          field: 'password',
+        });
+      }
+      const listed = MOCK_NETWORKS.find((n) => n.ssid === ssid);
+      if (listed?.secured && password === undefined) {
+        fail(400, ErrorCode.InvalidValue, 'That network needs a password.', { field: 'password' });
+      }
+      const found = listed !== undefined || ssid === HIDDEN_NETWORK;
+      // What a router would do, with a typed word standing in for a wrong password.
+      const outcome: JoinOutcome =
+        this.nextJoin ??
+        (!found
+          ? WifiFailure.NetworkNotFound
+          : password?.toLowerCase().includes('wrong')
+            ? WifiFailure.WrongPassword
+            : 'Joined');
+      this.nextJoin = undefined;
+      this.wifiSsid = ssid;
+      this.wifiRssi = listed?.rssi ?? -62;
+      this.joinState = WifiJoinState.Joining;
+      this.joinFailure = undefined;
+      this.emitWifi();
+      this.joinTimer = setTimeout(() => this.finishJoin(outcome), this.wifiJoinMs);
+      return this.wifiStatusNow();
+    });
+
+  /** A join ends. When the controller leaves its hotspot, the page that asked is cut off. */
+  private finishJoin(outcome: JoinOutcome): void {
+    this.joinTimer = undefined;
+    if (outcome === 'Joined') {
+      this.joinState = WifiJoinState.Joined;
+      this.address = this.wifiMode === WifiMode.Hotspot ? '192.168.1.52' : '192.168.1.77';
+      this.wifiMode = WifiMode.Station;
+      this.emitWifi();
+      if (this.wifiHandoverMs > 0) setTimeout(() => this.setReachable(false), this.wifiHandoverMs);
+      return;
+    }
+    this.joinState = WifiJoinState.Failed;
+    this.joinFailure = outcome;
+    this.emitWifi();
+  }
+
+  cancelWifi = () =>
+    this.respond((): WifiStatus => {
+      if (this.joinState === WifiJoinState.Joining) {
+        if (this.joinTimer !== undefined) clearTimeout(this.joinTimer);
+        this.joinTimer = undefined;
+        this.joinState = WifiJoinState.Idle;
+        this.emitWifi();
+      }
+      return this.wifiStatusNow();
+    });
+
+  /**
+   * For development tools and tests: make the controller one on its own setup hotspot, with no
+   * network, no name and a clock that was never set, or put it back on a home network.
+   */
+  setSetupMode(on: boolean): void {
+    if (this.joinTimer !== undefined) clearTimeout(this.joinTimer);
+    this.joinTimer = undefined;
+    this.joinState = WifiJoinState.Idle;
+    this.joinFailure = undefined;
+    if (on) {
+      this.wifiMode = WifiMode.Hotspot;
+      this.wifiSsid = '';
+      this.controllerName = undefined;
+      this.clockSource = ClockSource.NotSet;
+    } else {
+      this.wifiMode = WifiMode.Station;
+      this.wifiSsid = 'Home network';
+      this.wifiRssi = -58;
+      this.address = '192.168.1.40';
+      this.clockSource = ClockSource.Network;
+    }
+    this.emitWifi();
+    this.emit({ type: 'config', resource: 'Controller', rev: 0 });
+  }
+
+  /** For development tools and tests: how the next join ends, whatever is typed. */
+  setNextJoin(outcome: JoinOutcome | undefined): void {
+    this.nextJoin = outcome;
+  }
+
   licences = () => this.respond((): Licence[] => structuredClone(SAMPLE_LICENCES));
 
   setTimeZone = (zone: TimeZoneSetting) =>
@@ -359,9 +548,11 @@ export class MockController implements ControllerAdapter {
     });
 
   private info(): ControllerInfo {
+    const onNetwork = this.wifiMode === WifiMode.Station;
     return {
-      wifi: { ssid: 'Home network', rssi: -58 },
-      ipAddress: '192.168.1.40',
+      ...(this.controllerName ? { name: this.controllerName } : {}),
+      wifi: { ssid: onNetwork ? this.wifiSsid : '', rssi: onNetwork ? this.wifiRssi : -100 },
+      ipAddress: onNetwork ? this.address : '192.168.4.1',
       timeZone: { ...this.timeZone },
       firmwareVersion: '2.4.1',
       esphomeVersion: '2026.4.0',
