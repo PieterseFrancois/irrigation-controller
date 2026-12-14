@@ -16,23 +16,9 @@ import {
   uptimeText,
 } from './controllerModel';
 import { SetTimeSheet } from './SetTimeSheet';
+import { SignalBars } from './SignalBars';
 import { TimeZoneSheet } from './TimeZoneSheet';
 import { timeZoneLabel } from './timeZones';
-
-/** Wi-Fi bars: up to four, the strong ones solid. The word under the name says the same. */
-function SignalBars({ bars }: { bars: number }) {
-  return (
-    <span aria-hidden class="inline-flex items-end gap-0.5">
-      {[1, 2, 3, 4].map((n) => (
-        <span
-          key={n}
-          style={{ height: `${n * 4 + 2}px` }}
-          class={`w-1 rounded-sm ${n <= bars ? 'bg-text' : 'bg-edge'}`}
-        />
-      ))}
-    </span>
-  );
-}
 
 /** Online, Connecting or Offline, always with an icon as well as the word. */
 function StatusValue({ connection }: { connection: Connection }) {
