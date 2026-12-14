@@ -21,6 +21,7 @@ import {
   type TakenBy,
 } from '@irrigation/components';
 import { controller } from '../lib/controller';
+import { features } from '../lib/features';
 import { settingsPath } from '../lib/settingsRoute';
 import { store } from '../store';
 import { changeSource } from './changes';
@@ -177,13 +178,18 @@ function SourceForm({ source, sources }: { source: Source; sources: Source[] }) 
             <SettingsRow
               icon={Droplet}
               title="Flow meter"
-              subtitle="Optional. Measures the water this source uses"
+              subtitle={
+                features.flowMeter
+                  ? 'Optional. Measures the water this source uses'
+                  : 'Not yet supported by the controller'
+              }
+              disabled={!features.flowMeter}
               control={
                 <Toggle
                   label="Flow meter"
-                  checked={source.flowMeter}
+                  checked={features.flowMeter && source.flowMeter}
                   onChange={(flowMeter) => void save({ flowMeter })}
-                  disabled={!online}
+                  disabled={!features.flowMeter || !online}
                 />
               }
             />

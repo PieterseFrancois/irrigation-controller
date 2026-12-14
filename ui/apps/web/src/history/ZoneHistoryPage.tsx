@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import type { Run, ZoneSummary } from '@irrigation/api';
 import { controller } from '../lib/controller';
 import { useScrollFade } from '../lib/scrollFade';
+import { features } from '../lib/features';
 import { historyPath } from '../lib/historyRoute';
 import { useFetched } from '../lib/useFetched';
 import { PageHeader } from '../layout/PageHeader';
@@ -55,7 +56,7 @@ export function ZoneHistoryPage({ id }: { id: number }) {
           <Stat
             label="Water this month"
             value={
-              s.litresThisMonth !== undefined
+              s.litresThisMonth !== undefined && features.flowMeter
                 ? formatLitres(s.litresThisMonth)
                 : formatTotalTime(s.secThisMonth)
             }

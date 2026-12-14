@@ -23,8 +23,7 @@ vi.mock('../store', async () => {
   return { store };
 });
 
-import type { MockController } from '@irrigation/api';
-import { controller } from '../lib/controller';
+import { features } from '../lib/features';
 import { store } from '../store';
 import { HistoryZones } from './HistoryZones';
 import { RunsList } from './RunsList';
@@ -40,7 +39,6 @@ import {
 } from './historyState';
 
 let host: HTMLElement;
-const controllerMock = () => controller as MockController;
 
 beforeAll(async () => {
   await vi.waitFor(() => {
@@ -51,6 +49,7 @@ beforeAll(async () => {
   });
 });
 beforeEach(() => {
+  features.flowMeter = true;
   hoisted.tablet = false;
   hoisted.wide = false;
   historyRange.value = HistoryRange.Last7;
@@ -63,6 +62,7 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(() => {
+  features.flowMeter = false;
   render(null, host);
   host.remove();
 });
@@ -171,19 +171,23 @@ describe('the Zones tab', () => {
   });
 });
 
-describe('with no flow meter', () => {
-  it('still shows the minutes chart, with no Litres choice', async () => {
-    await controllerMock().updateSource(1, { flowMeter: false });
-    await store.sources.refresh();
+describe('with flow meters switched off, as they are for now', () => {
+  it('shows the minutes chart only, with no Litres choice and no litres anywhere', async () => {
+    features.flowMeter = false;
     await show(<HistoryZones />);
     expect(columns()).toHaveLength(7);
     expect(radio('Litres')).toBeUndefined();
     expect(text()).toContain('In minutes');
     expect(text()).toMatch(/\d+ (h|min)/);
     expect(text()).not.toContain('has no flow meter');
-    expect(text()).not.toMatch(/[\d,]+ L total/);
-    await controllerMock().updateSource(1, { flowMeter: true });
-    await store.sources.refresh();
+    expect(text()).not.toMatch(/[\d,]+ L\b/);
+  });
+
+  it('shows no litres on a zone page either', async () => {
+    features.flowMeter = false;
+    await show(<ZoneHistoryPage id={6} />);
+    expect(text()).toContain('Water this month');
+    expect(text()).not.toMatch(/[\d,]+ L\b/);
   });
 });
 

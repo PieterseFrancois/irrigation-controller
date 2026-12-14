@@ -10,6 +10,7 @@ import {
   StatusBadge,
 } from '@irrigation/components';
 import type { ComponentChildren } from 'preact';
+import { features } from '../lib/features';
 import { historyPath } from '../lib/historyRoute';
 import { clockTime } from '../dashboard/startModel';
 import { dayMonth, localDay } from '../schedules/scheduleModel';
@@ -58,7 +59,7 @@ export function RunDetailsSheet({
   const note = runNote(run, sources);
   const wrong = run.result !== RunResult.Completed && run.result !== RunResult.Stopped;
   const litres =
-    run.litres === undefined
+    run.litres === undefined || !features.flowMeter
       ? undefined
       : run.litresEstimated || (run.ranWith && run.ranWith.length > 0)
         ? `about ${formatLitres(run.litres)}, estimate`

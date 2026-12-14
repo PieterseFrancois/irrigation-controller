@@ -10,6 +10,7 @@ import {
 } from '@irrigation/api';
 import { monthShortName, resultLabel } from '@irrigation/components';
 import { formatDuration } from '../dashboard/model';
+import { features } from '../lib/features';
 import { clockTime } from '../dashboard/startModel';
 import { dayMonth, localDay, shortDate } from '../schedules/scheduleModel';
 
@@ -191,7 +192,8 @@ export type Column = {
 };
 
 /** A source has a meter, so it has litres. Without one, only minutes. */
-export const isMetered = (s: Source | undefined): boolean => s?.flowMeter === true;
+export const isMetered = (s: Source | undefined): boolean =>
+  features.flowMeter && s?.flowMeter === true;
 
 /** The sources that take part in a chart: those that are measured in the chosen unit. */
 export function chartSources(sources: Source[], measure: Measure): Source[] {

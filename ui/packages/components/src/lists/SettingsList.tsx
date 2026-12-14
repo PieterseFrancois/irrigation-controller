@@ -90,7 +90,7 @@ export function SettingsRow({
 
   if (control) {
     return (
-      <div class={rowClass}>
+      <div class={`${rowClass} ${disabled ? 'opacity-50' : ''}`}>
         <span class="flex min-w-0 flex-1 items-center gap-3">
           {Icon ? (
             <span

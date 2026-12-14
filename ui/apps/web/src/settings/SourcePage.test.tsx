@@ -19,6 +19,7 @@ vi.mock('../store', async () => {
 
 import { SourceSwitching, type SourceId } from '@irrigation/api';
 import { controller } from '../lib/controller';
+import { features } from '../lib/features';
 import { store } from '../store';
 import { SourcePage } from './SourcePage';
 
@@ -77,13 +78,29 @@ describe('SourcePage', () => {
     await controller.updateSource(2, { colour: '#d4f26b' });
   });
 
-  it('saves a flow meter change at once', async () => {
+  it('has the flow meter switched off and greyed out for now, and says why', async () => {
     await show(2);
     const toggle = host.querySelector<HTMLButtonElement>('button[aria-label="Flow meter"]')!;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(host.textContent).toContain('Not yet supported by the controller');
     await act(() => toggle.click());
     await tick();
-    expect(source(2).flowMeter).toBe(true);
-    await controller.updateSource(2, { flowMeter: false });
+    expect(source(2).flowMeter).toBe(false);
+  });
+
+  it('saves a flow meter change at once, once flow meters are switched on', async () => {
+    features.flowMeter = true;
+    try {
+      await show(2);
+      const toggle = host.querySelector<HTMLButtonElement>('button[aria-label="Flow meter"]')!;
+      await act(() => toggle.click());
+      await tick();
+      expect(source(2).flowMeter).toBe(true);
+      await controller.updateSource(2, { flowMeter: false });
+    } finally {
+      features.flowMeter = false;
+    }
   });
 
   it('switches to Manual, which frees the output, and back to Automatic with an output', async () => {

@@ -8,6 +8,8 @@ import {
   type Run,
   type Source,
 } from '@irrigation/api';
+import { beforeAll, afterAll } from 'vitest';
+import { features } from '../lib/features';
 import {
   HistoryRange,
   Measure,
@@ -27,6 +29,14 @@ import {
   sumZones,
   tallest,
 } from './historyModel';
+
+// The litres code is kept for when flow meters are switched on, so it is tested with them on.
+beforeAll(() => {
+  features.flowMeter = true;
+});
+afterAll(() => {
+  features.flowMeter = false;
+});
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0) / 1000; // Tuesday 8 December, 12:00
 const at = (d: number, h: number, m = 0) => Date.UTC(2026, 11, d, h, m) / 1000;
