@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MIT
-import { DeviceAdapter, MockController, RepeatType, type ControllerAdapter } from '@irrigation/api';
+import {
+  DeviceAdapter,
+  MockController,
+  RepeatType,
+  posixOffsetMin,
+  type ControllerAdapter,
+} from '@irrigation/api';
 
 /** True only for `pnpm dev`. Production builds and `pnpm dev:device` talk to a real controller. */
 export const usingMock = import.meta.env.MODE === 'mock';
@@ -12,8 +18,10 @@ async function seedDemo(mock: MockController): Promise<void> {
   await mock.startZone(5, { durationSec: minutes(10), sourceId: 1 }); // waits: the other source is open
 
   // A schedule starting in 12 minutes, so the Dashboard's reminder and Skip have something to show.
-  // The mock reads schedule times as UTC.
-  const soon = new Date(Date.now() + minutes(12) * 1000);
+  // Schedule times are the controller's local time, so work out the clock in its zone.
+  const soonUtc = Date.now() / 1000 + minutes(12);
+  const zone = (await mock.controllerInfo()).timeZone;
+  const soon = new Date((soonUtc + posixOffsetMin(zone.posix, soonUtc) * 60) * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
   await mock.createSchedule({
     name: 'Evening beds',

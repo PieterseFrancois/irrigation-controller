@@ -339,13 +339,25 @@ describe('sources', () => {
 });
 
 describe('schedules', () => {
-  it('computes the next run for a weekly schedule', async () => {
+  it('computes the next run for a weekly schedule, on the controllers own clock', async () => {
+    await mock.setTimeZone({ name: 'Etc/UTC', posix: 'UTC0' });
     const [schedule] = await mock.schedules();
     const next = new Date((schedule?.nextRunAt ?? 0) * 1000);
     expect(next.getTime() / 1000).toBeGreaterThan(START);
     expect([1, 3, 5]).toContain(next.getUTCDay());
     expect(`${next.getUTCHours()}:${next.getUTCMinutes()}`).toBe('5:30');
     expect(schedule?.estimatedEndAt).toBe((schedule?.nextRunAt ?? 0) + 1800);
+  });
+
+  it('runs a schedule at its local time, so a zone two hours ahead starts two hours earlier in UTC', async () => {
+    await mock.setTimeZone({ name: 'Etc/UTC', posix: 'UTC0' });
+    const inUtc = (await mock.schedule(1)).nextRunAt ?? 0;
+    await mock.setTimeZone({ name: 'Africa/Johannesburg', posix: 'SAST-2' });
+    const inSouthAfrica = (await mock.schedule(1)).nextRunAt ?? 0;
+    // 05:30 local in South Africa is 03:30 UTC, on the same day or the one before.
+    const next = new Date(inSouthAfrica * 1000);
+    expect(`${next.getUTCHours()}:${next.getUTCMinutes()}`).toBe('3:30');
+    expect(inSouthAfrica).toBeLessThan(inUtc + 86400);
   });
 
   it('skips the coming run and moves to the next one', async () => {

@@ -2,8 +2,8 @@
 /*
  * In-browser mock of the controller. It applies the same rules the firmware will apply
  * (work/api.md and work/spec.md), so the UI is built against real behaviour, not happy paths.
- * The mock treats the controller's local time as UTC. Schedules are stored and validated but
- * are not executed by the mock yet.
+ * Schedule times are the controller's local time, in the time zone it is set to. Schedules are
+ * stored and validated but are not executed by the mock yet.
  */
 import {
   ApiError,
@@ -56,7 +56,7 @@ import {
   type ZoneLastStart,
 } from '../types';
 import { checkName } from '../names';
-import { isPosixRule } from '../posix';
+import { isPosixRule, posixOffsetMin } from '../posix';
 import { DEMO_MAP_IMAGE, demoLayout } from './demoMap';
 
 /** Placeholder licence texts. The device generates the real ones when the firmware is built. */
@@ -1126,12 +1126,13 @@ export class MockController implements ControllerAdapter {
   private computeNextRun(s: Schedule): number | undefined {
     if (s.zones.length === 0) return undefined;
     const now = this.now();
-    const offset = this.startSec(s);
-    const midnight = new Date(now * 1000);
-    midnight.setUTCHours(0, 0, 0, 0);
+    const startSec = this.startSec(s);
+    // Days are the controller's own days. The offset at this moment is close enough for the mock.
+    const zoneSec = posixOffsetMin(this.timeZone.posix, now) * 60;
+    const localMidnight = Math.floor((now + zoneSec) / DAY) * DAY;
     for (let d = 0; d < 400; d++) {
-      const day = new Date(midnight.getTime() + d * DAY * 1000);
-      const at = day.getTime() / 1000 + offset;
+      const day = new Date((localMidnight + d * DAY) * 1000);
+      const at = localMidnight + d * DAY - zoneSec + startSec;
       if (at <= now) continue;
       const date = isoDate(day);
       const occurs =
