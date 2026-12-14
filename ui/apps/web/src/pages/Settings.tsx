@@ -4,25 +4,11 @@ import { SettingsPage, backFrom } from '../lib/settingsRoute';
 import { settingsLocation } from '../lib/router';
 import { ControllerPage } from '../settings/ControllerPage';
 import { LicencesPage } from '../settings/LicencesPage';
+import { MapEditor } from '../settings/MapEditor';
 import { SettingsHome } from '../settings/SettingsHome';
 import { SourcePage } from '../settings/SourcePage';
 import { store } from '../store';
 import { ZonesHeaderNote, ZonesPage } from '../settings/ZonesPage';
-import { Placeholder } from './Placeholder';
-
-const notes: Record<
-  Exclude<
-    SettingsPage,
-    | SettingsPage.Home
-    | SettingsPage.Zones
-    | SettingsPage.Source
-    | SettingsPage.Controller
-    | SettingsPage.Licences
-  >,
-  { title: string; note: string }
-> = {
-  [SettingsPage.Map]: { title: 'Site map', note: 'Upload a picture and place the zones.' },
-};
 
 /** Settings and the pages below it. Which one shows comes from the address. */
 export function Settings() {
@@ -70,6 +56,6 @@ export function Settings() {
       </>
     );
   }
-  const { title, note } = notes[location.page];
-  return <Placeholder title={title} note={note} back={backFrom(location)} />;
+  // The map editor fills the screen and has its own header.
+  return <MapEditor />;
 }

@@ -20,6 +20,8 @@ export enum ButtonSize {
   Normal = 'Normal',
   /** 44 px tall, the smallest allowed touch target. For buttons inside a row or a list. */
   Slim = 'Slim',
+  /** As tall as Slim but with less room at the sides, for three buttons side by side. */
+  Compact = 'Compact',
 }
 
 export type IconComponent = ComponentType<{
@@ -37,6 +39,8 @@ export type ButtonProps = {
   type?: 'button' | 'submit';
   /** Stretch to the full width of the parent. */
   block?: boolean;
+  /** A name for screen readers when the words on the button are short, for example "Corner" with a plus. */
+  ariaLabel?: string;
   /** A custom fill, for example the colour of a water source. The words stay on it in dark ink. */
   accent?: string;
   onClick?: (event: MouseEvent) => void;
@@ -62,6 +66,7 @@ export function Button({
   type = 'button',
   block = false,
   accent,
+  ariaLabel,
   onClick,
   children,
 }: ButtonProps) {
@@ -69,9 +74,10 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
+      aria-label={ariaLabel}
       onClick={onClick}
       style={accent && !disabled ? { backgroundColor: accent } : undefined}
-      class={`inline-flex ${size === ButtonSize.Slim ? 'h-11' : 'h-13'} min-h-touch min-w-touch items-center justify-center gap-2 rounded-pill px-5 text-label ${
+      class={`inline-flex ${size === ButtonSize.Normal ? 'h-13' : 'h-11'} min-h-touch min-w-touch items-center justify-center gap-2 rounded-pill ${size === ButtonSize.Compact ? 'px-3' : 'px-5'} text-label ${
         block ? 'w-full' : ''
       } ${disabled ? disabledClass : `${pressable} ${variantClass[variant]} ${accent ? 'text-on-light hover:brightness-90' : ''}`}`}
     >
