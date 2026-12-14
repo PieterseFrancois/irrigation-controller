@@ -180,6 +180,8 @@ export type Schedule = {
   sourceId: SourceId;
   zones: ScheduleZone[];
   zonesAtOnce: number;
+  /** Switched off means it never runs until it is switched on. Left out means on. */
+  enabled?: boolean;
   season?: { start: MonthDay; end: MonthDay };
   /** Local date "YYYY-MM-DD". */
   pausedUntil?: string;
@@ -203,6 +205,8 @@ export type RunningItem = {
   sourceId: SourceId;
   startedAt: number;
   plannedSec: number;
+  /** The schedule that started it, if one did. */
+  scheduleId?: number;
 };
 
 export type QueueItem = {

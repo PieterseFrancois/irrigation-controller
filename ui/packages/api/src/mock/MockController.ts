@@ -155,6 +155,7 @@ function toRunningItem(r: RunningRec): RunningItem {
     sourceId: r.sourceId,
     startedAt: r.startedAt,
     plannedSec: r.plannedSec,
+    ...(r.scheduleId !== undefined ? { scheduleId: r.scheduleId } : {}),
   };
 }
 
@@ -822,6 +823,32 @@ export class MockController implements ControllerAdapter {
 
   // ---- Actions ----
 
+  /**
+   * For development tools and tests: start a schedule's zones now, as it would at its start time,
+   * as many at once as the schedule and the controller allow and the rest waiting in the queue.
+   */
+  runScheduleNow(id: number): void {
+    const schedule = this.findSchedule(id);
+    let started = 0;
+    for (const sz of schedule.zones) {
+      if (this.isBusy(sz.zoneId)) continue;
+      if (started < schedule.zonesAtOnce && this.canStartNow(schedule.sourceId)) {
+        this.beginRun(sz.zoneId, schedule.sourceId, sz.durationSec, QueueOrigin.Schedule, id);
+        started++;
+      } else {
+        this.queueList.push({
+          id: this.nextQueueId++,
+          zoneId: sz.zoneId,
+          sourceId: schedule.sourceId,
+          durationSec: sz.durationSec,
+          origin: QueueOrigin.Schedule,
+          scheduleId: id,
+        });
+      }
+    }
+    this.emit({ type: 'queue', items: this.queueList.map(toQueueItem) });
+  }
+
   startZone = (zoneId: number, request: StartRequest) =>
     this.respond((): StartOutcome => {
       const zone = this.findZone(zoneId);
@@ -1457,7 +1484,7 @@ export class MockController implements ControllerAdapter {
   }
 
   private computeNextRun(s: Schedule): number | undefined {
-    if (s.zones.length === 0) return undefined;
+    if (s.zones.length === 0 || s.enabled === false) return undefined;
     const now = this.now();
     const startSec = this.startSec(s);
     // Days are the controller's own days. The offset at this moment is close enough for the mock.

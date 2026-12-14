@@ -1276,3 +1276,58 @@ describe('naming the controller', () => {
     });
   });
 });
+
+describe('switching a schedule off', () => {
+  it('has no next run while it is off, and keeps it when switched on again', async () => {
+    const mock = new MockController({ now: () => now });
+    const [first] = await mock.schedules();
+    expect(first?.nextRunAt).toBeDefined();
+    const { id, rev, ...rest } = first!;
+    void rev;
+    const draft = {
+      name: rest.name,
+      startTime: rest.startTime,
+      repeat: rest.repeat,
+      sourceId: rest.sourceId,
+      zones: rest.zones,
+      zonesAtOnce: rest.zonesAtOnce,
+    };
+    const off = await mock.updateSchedule(id, { ...draft, enabled: false });
+    expect(off.enabled).toBe(false);
+    expect(off.nextRunAt).toBeUndefined();
+    expect((await mock.nextSchedule())?.id).not.toBe(id);
+    const on = await mock.updateSchedule(id, { ...draft, enabled: true });
+    expect(on.nextRunAt).toBeDefined();
+  });
+});
+
+describe('a running zone says which schedule started it', () => {
+  it('starts a schedule now, as many zones at once as it allows, and queues the rest', async () => {
+    const mock = new MockController({ now: () => now });
+    const seen: ControllerEvent[] = [];
+    mock.events((e) => seen.push(e));
+    const schedule = await mock.createSchedule({
+      name: 'Three lawns',
+      startTime: '05:00',
+      repeat: { type: RepeatType.Weekly, days: [true, true, true, true, true, true, true] },
+      sourceId: 1,
+      zones: [3, 4, 5].map((zoneId) => ({ zoneId, durationSec: 600 })),
+      zonesAtOnce: 2,
+    });
+    mock.runScheduleNow(schedule.id);
+    const running = await mock.running();
+    expect(running.length).toBeGreaterThan(0);
+    expect(running.every((r) => r.scheduleId === schedule.id)).toBe(true);
+    expect(running.length).toBeLessThanOrEqual(schedule.zonesAtOnce);
+    const waiting = await mock.queue();
+    expect(waiting.every((q) => q.scheduleId === schedule.id)).toBe(true);
+    expect(running.length + waiting.length).toBe(schedule.zones.length);
+    expect(seen.some((e) => e.type === 'running')).toBe(true);
+  });
+
+  it('leaves a manual run without a schedule', async () => {
+    const mock = new MockController({ now: () => now });
+    await mock.startZone(1, { durationSec: 60, sourceId: 1 });
+    expect((await mock.running())[0]?.scheduleId).toBeUndefined();
+  });
+});
