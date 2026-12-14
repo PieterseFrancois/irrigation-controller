@@ -19,6 +19,9 @@ const looks: Record<RunResult, Look> = {
   [RunResult.NoPressure]: { label: 'No pressure', Icon: TriangleAlert, colour: 'text-warning' },
 };
 
+/** The word for a result, for example "Stop all". */
+export const resultLabel = (result: RunResult): string => looks[result].label;
+
 export function StatusBadge({ result }: { result: RunResult }) {
   const { label, Icon, colour } = looks[result];
   return (
