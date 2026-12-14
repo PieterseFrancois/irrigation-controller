@@ -5,6 +5,7 @@ import { SettingsPage } from './lib/settingsRoute';
 import { Dashboard } from './pages/Dashboard';
 import { Gallery } from './pages/Gallery';
 import { Placeholder } from './pages/Placeholder';
+import { Schedules } from './pages/Schedules';
 import { Settings } from './pages/Settings';
 import { DevBadge } from './layout/DevBadge';
 import { SetupFlow } from './setup/SetupFlow';
@@ -13,7 +14,7 @@ import { inSetup } from './setup/setupSession';
 function Page() {
   switch (currentRoute.value) {
     case Route.Schedules:
-      return <Placeholder title="Schedules" note="Schedule list, editor and upcoming runs." />;
+      return <Schedules />;
     case Route.History:
       return <Placeholder title="History" note="Zones and runs, the water card and totals." />;
     case Route.Settings:

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { computed, signal } from '@preact/signals';
+import { parseSchedulesPath } from './schedulesRoute';
 import { parseSettingsPath } from './settingsRoute';
 
 export enum Route {
@@ -37,6 +38,9 @@ export const currentHash = signal(window.location.hash);
 
 /** Which page of Settings is showing. Only meaningful while the Settings route is current. */
 export const settingsLocation = computed(() => parseSettingsPath(currentHash.value));
+
+/** Which page of Schedules is showing. Only meaningful while the Schedules route is current. */
+export const schedulesLocation = computed(() => parseSchedulesPath(currentHash.value));
 
 window.addEventListener('hashchange', () => {
   currentHash.value = window.location.hash;

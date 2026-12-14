@@ -4,6 +4,7 @@ import {
   MockController,
   RepeatType,
   posixOffsetMin,
+  type ScheduleRepeat,
   type ControllerAdapter,
 } from '@irrigation/api';
 
@@ -16,6 +17,83 @@ async function seedDemo(mock: MockController): Promise<void> {
   await mock.startZone(1, { durationSec: minutes(20), sourceId: 2 });
   await mock.startZone(2, { durationSec: minutes(5), sourceId: 2 });
   await mock.startZone(5, { durationSec: minutes(10), sourceId: 1 }); // waits: the other source is open
+
+  // Schedules like the design's, so the list, the upcoming runs and the week grid have something to show.
+  const everyDay = [true, true, true, true, true, true, true];
+  const weekdays = [true, true, true, true, true, false, false];
+  const once = new Date(Date.now() + 4 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const demo: {
+    name: string;
+    startTime: string;
+    repeat: ScheduleRepeat;
+    sourceId: 1 | 2;
+    ids: number[];
+    atOnce: number;
+  }[] = [
+    {
+      name: 'Back lawns',
+      startTime: '05:00',
+      repeat: { type: RepeatType.Weekly, days: [false, true, false, true, false, true, false] },
+      sourceId: 2,
+      ids: [2, 8, 10],
+      atOnce: 1,
+    },
+    {
+      name: 'Beds and borders',
+      startTime: '06:30',
+      repeat: { type: RepeatType.Weekly, days: weekdays },
+      sourceId: 1,
+      ids: [3, 4, 5, 8],
+      atOnce: 2,
+    },
+    {
+      name: 'Pond top-up',
+      startTime: '07:00',
+      repeat: { type: RepeatType.Once, date: once, bypass: false },
+      sourceId: 1,
+      ids: [10],
+      atOnce: 1,
+    },
+    {
+      name: 'Front lawns',
+      startTime: '18:30',
+      repeat: { type: RepeatType.Weekly, days: everyDay },
+      sourceId: 1,
+      ids: [1, 2],
+      atOnce: 2,
+    },
+  ];
+  for (const d of demo) {
+    await mock.createSchedule({
+      name: d.name,
+      startTime: d.startTime,
+      repeat: d.repeat,
+      sourceId: d.sourceId,
+      zones: d.ids.map((zoneId, i) => ({
+        zoneId,
+        durationSec: (d.ids.length === 3 ? [1200, 1200, 600][i] : 900) ?? 900,
+      })),
+      zonesAtOnce: d.atOnce,
+    });
+  }
+  await mock.createSchedule({
+    name: 'Greenhouse mist',
+    startTime: '12:00',
+    repeat: { type: RepeatType.Weekly, days: everyDay },
+    sourceId: 1,
+    zones: [{ zoneId: 7, durationSec: 600 }],
+    zonesAtOnce: 1,
+    enabled: false,
+  });
+  await mock.createSchedule({
+    name: 'Winter lawn feed',
+    startTime: '07:00',
+    repeat: { type: RepeatType.Weekly, days: [true, false, false, true, false, false, false] },
+    sourceId: 1,
+    zones: [{ zoneId: 1, durationSec: 900 }],
+    zonesAtOnce: 1,
+    season: { start: { month: 5, day: 1 }, end: { month: 8, day: 31 } },
+  });
 
   // A schedule starting in 12 minutes, so the Dashboard's reminder and Skip have something to show.
   // Schedule times are the controller's local time, so work out the clock in its zone.
